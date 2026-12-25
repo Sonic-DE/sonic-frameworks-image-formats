@@ -13,8 +13,8 @@
 #include <QDataStream>
 #include <QFloat16>
 #include <QImage>
-#include <QLoggingCategory>
 #include <QRegularExpressionMatch>
+#include <Sonic/Logging/Log>
 
 /* *** HDR_HALF_QUALITY ***
  * If defined, a 16-bits float image is created, otherwise a 32-bits float ones (default).
@@ -33,7 +33,6 @@
 
 typedef unsigned char uchar;
 
-Q_LOGGING_CATEGORY(HDRPLUGIN, "kf.imageformats.plugins.hdr", QtWarningMsg)
 
 #define MAXLINE 1024
 #define MINELEN 8 // minimum scanline length for encoding
@@ -171,13 +170,13 @@ public:
         } while ((len > 0) && (line[0] != '\n') && (cnt++ < 128));
 
         if (format != "32-bit_rle_rgbe") {
-            qCDebug(HDRPLUGIN) << "Unknown HDR format:" << format;
+            sonicDebug() << "Unknown HDR format:" << format;
             return h;
         }
 
         len = device->readLine(line.data(), line.size());
         if (len < 0) {
-            qCDebug(HDRPLUGIN) << "Invalid HDR file, error while reading the first line after the header";
+            sonicDebug() << "Invalid HDR file, error while reading the first line after the header";
             return h;
         }
         line.resize(len);
@@ -198,7 +197,7 @@ public:
         QRegularExpression resolutionRegExp(QStringLiteral("([+\\-][XY])\\s+([0-9]+)\\s+([+\\-][XY])\\s+([0-9]+)\n"));
         QRegularExpressionMatch match = resolutionRegExp.match(QString::fromLatin1(line));
         if (!match.hasMatch()) {
-            qCDebug(HDRPLUGIN) << "Invalid HDR file, the first line after the header didn't have the expected format:" << line;
+            sonicDebug() << "Invalid HDR file, the first line after the header didn't have the expected format:" << line;
             return h;
         }
 
@@ -324,7 +323,7 @@ static bool LoadHDR(QDataStream &s, const Header& h, QImage &img)
     // Create dst image.
     img = imageAlloc(width, height, imageFormat());
     if (img.isNull()) {
-        qCDebug(HDRPLUGIN) << "Couldn't create image with size" << width << height << "and format RGB32";
+        sonicDebug() << "Couldn't create image with size" << width << height << "and format RGB32";
         return false;
     }
 
@@ -380,7 +379,7 @@ static bool LoadHDR(QDataStream &s, const Header& h, QImage &img)
         }
 
         if ((image[2] << 8 | image[3]) != width) {
-            qCDebug(HDRPLUGIN) << "Line of pixels had width" << (image[2] << 8 | image[3]) << "instead of" << width;
+            sonicDebug() << "Line of pixels had width" << (image[2] << 8 | image[3]) << "instead of" << width;
             return false;
         }
 
@@ -389,7 +388,7 @@ static bool LoadHDR(QDataStream &s, const Header& h, QImage &img)
             for (int j = 0; j < width;) {
                 s >> code;
                 if (s.status() != QDataStream::Ok) {
-                    qCDebug(HDRPLUGIN) << "Truncated HDR file";
+                    sonicDebug() << "Truncated HDR file";
                     return false;
                 }
                 if (code > 128) {
@@ -434,7 +433,7 @@ bool HDRHandler::read(QImage *outImage)
 
     QImage img;
     if (!LoadHDR(s, h, img)) {
-        // qCWarning(HDRPLUGIN) << "Error loading HDR file.";
+        // sonicWarning() << "Error loading HDR file.";
         return false;
     }
 
@@ -511,7 +510,7 @@ bool HDRHandler::canRead() const
 bool HDRHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(HDRPLUGIN) << "HDRHandler::canRead() called with no device";
+        sonicWarning() << "HDRHandler::canRead() called with no device";
         return false;
     }
 

@@ -36,16 +36,11 @@
 
 #include <QColorSpace>
 #include <QImage>
-#include <QLoggingCategory>
+#include <Sonic/Logging/Log>
 
 #include <cmath>
 #include <cstring>
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_PSDPLUGIN, "kf.imageformats.plugins.psd", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_PSDPLUGIN, "kf.imageformats.plugins.psd", QtWarningMsg)
-#endif
 
 typedef quint32 uint;
 typedef quint16 ushort;
@@ -520,18 +515,18 @@ static QDataStream &operator>>(QDataStream &s, PSDHeader &header)
 static bool IsValid(const PSDHeader &header)
 {
     if (header.signature != 0x38425053) { // '8BPS'
-        // qCDebug(LOG_PSDPLUGIN) << "PSD header: invalid signature" << header.signature;
+        // sonicDebug() << "PSD header: invalid signature" << header.signature;
         return false;
     }
     if (header.version != 1 && header.version != 2) {
-        qCDebug(LOG_PSDPLUGIN) << "PSD header: invalid version" << header.version;
+        sonicDebug() << "PSD header: invalid version" << header.version;
         return false;
     }
     if (header.depth != 8 &&
         header.depth != 16 &&
         header.depth != 32 &&
         header.depth != 1) {
-        qCDebug(LOG_PSDPLUGIN) << "PSD header: invalid depth" << header.depth;
+        sonicDebug() << "PSD header: invalid depth" << header.depth;
         return false;
     }
     if (header.color_mode != CM_RGB &&
@@ -542,17 +537,17 @@ static bool IsValid(const PSDHeader &header)
         header.color_mode != CM_LABCOLOR &&
         header.color_mode != CM_MULTICHANNEL &&
         header.color_mode != CM_BITMAP) {
-        qCDebug(LOG_PSDPLUGIN) << "PSD header: invalid color mode" << header.color_mode;
+        sonicDebug() << "PSD header: invalid color mode" << header.color_mode;
         return false;
     }
     // Specs tells: "Supported range is 1 to 56" but when the alpha channel is present the limit is 57:
     // Photoshop does not make you add more (see also 53alphas.psd test case).
     if (header.channel_count < 1 || header.channel_count > std::min(57, KIF_MAX_IMAGE_CHANNELS)) {
-        qCDebug(LOG_PSDPLUGIN) << "PSD header: invalid number of channels" << header.channel_count;
+        sonicDebug() << "PSD header: invalid number of channels" << header.channel_count;
         return false;
     }
     if (header.width > uint(std::min(300000, PSD_MAX_IMAGE_WIDTH)) || header.height > uint(std::min(300000, PSD_MAX_IMAGE_HEIGHT))) {
-        qCDebug(LOG_PSDPLUGIN) << "PSD header: invalid image size" << header.width << "x" << header.height;
+        sonicDebug() << "PSD header: invalid image size" << header.width << "x" << header.height;
         return false;
     }
     return true;
@@ -848,7 +843,7 @@ inline bool cmykToRgb(uchar *target, qint32 targetChannels, const char *source, 
     auto invmax = 1.0 / max; // speed improvements by ~10%
 
     if (sourceChannels < 2) {
-        qCDebug(LOG_PSDPLUGIN) << "cmykToRgb: image is not a valid MCH/CMYK!";
+        sonicDebug() << "cmykToRgb: image is not a valid MCH/CMYK!";
         return false;
     }
 
@@ -898,7 +893,7 @@ inline bool labToRgb(uchar *target, qint32 targetChannels, const char *source, q
     auto invmax = 1.0 / max;
 
     if (sourceChannels < 3) {
-        qCDebug(LOG_PSDPLUGIN) << "labToRgb: image is not a valid LAB!";
+        sonicDebug() << "labToRgb: image is not a valid LAB!";
         return false;
     }
 
@@ -1040,39 +1035,39 @@ public:
 
         // Check image file format.
         if (stream.atEnd() || !IsValid(m_header)) {
-            // qCDebug(LOG_PSDPLUGIN) << "This PSD file is not valid.";
+            // sonicDebug() << "This PSD file is not valid.";
             return false;
         }
 
         // Check if it's a supported format.
         if (!IsSupported(m_header)) {
-            // qCDebug(LOG_PSDPLUGIN) << "This PSD file is not supported.";
+            // sonicDebug() << "This PSD file is not supported.";
             return false;
         }
 
         // Color Mode Data section
         m_cmds = readColorModeDataSection(stream, &ok);
         if (!ok) {
-            qCDebug(LOG_PSDPLUGIN) << "Error while skipping Color Mode Data section";
+            sonicDebug() << "Error while skipping Color Mode Data section";
             return false;
         }
 
         // Image Resources Section
         m_irs = readImageResourceSection(stream, &ok);
         if (!ok) {
-            qCDebug(LOG_PSDPLUGIN) << "Error while reading Image Resources Section";
+            sonicDebug() << "Error while reading Image Resources Section";
             return false;
         }
         // Checking for merged image (Photoshop compatibility data)
         if (!hasMergedData()) {
-            qCDebug(LOG_PSDPLUGIN) << "No merged data found";
+            sonicDebug() << "No merged data found";
             return false;
         }
 
         // Layer and Mask section
         m_lms = readLayerAndMaskSection(stream, isPsb(), &ok);
         if (!ok) {
-            qCDebug(LOG_PSDPLUGIN) << "Error while skipping Layer and Mask section";
+            sonicDebug() << "Error while skipping Layer and Mask section";
             return false;
         }
 
@@ -1133,19 +1128,19 @@ bool PSDHandler::read(QImage *image)
     quint16 compression;
     stream >> compression;
     if (compression > 1) {
-        qCDebug(LOG_PSDPLUGIN) << "Unknown compression type";
+        sonicDebug() << "Unknown compression type";
         return false;
     }
 
     const QImage::Format format = d->format();
     if (format == QImage::Format_Invalid) {
-        qCWarning(LOG_PSDPLUGIN) << "Unsupported image format. color_mode:" << header.color_mode << "depth:" << header.depth << "channel_count:" << header.channel_count;
+        sonicWarning() << "Unsupported image format. color_mode:" << header.color_mode << "depth:" << header.depth << "channel_count:" << header.channel_count;
         return false;
     }
 
     img = imageAlloc(d->size(), format);
     if (img.isNull()) {
-        qCWarning(LOG_PSDPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(header.width, header.height);
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(header.width, header.height);
         return false;
     }
     img.fill(qRgb(0, 0, 0));
@@ -1161,7 +1156,7 @@ bool PSDHandler::read(QImage *image)
     auto native_cmyk = img.format() == CMYK_FORMAT;
 
     if (header.height > kMaxQVectorSize / header.channel_count / sizeof(quint32)) {
-        qCWarning(LOG_PSDPLUGIN) << "LoadPSD() header height/channel_count too big" << header.height << header.channel_count;
+        sonicWarning() << "LoadPSD() header height/channel_count too big" << header.height << header.channel_count;
         return false;
     }
 
@@ -1222,12 +1217,12 @@ bool PSDHandler::read(QImage *image)
             for (qint32 c = 0; c < header.channel_count; ++c) {
                 auto strideNumber = c * qsizetype(h) + y;
                 if (!device->seek(stridePositions.at(strideNumber))) {
-                    qCDebug(LOG_PSDPLUGIN) << "Error while seeking the stream of channel" << c << "line" << y;
+                    sonicDebug() << "Error while seeking the stream of channel" << c << "line" << y;
                     return false;
                 }
                 auto &&strideSize = strides.at(strideNumber);
                 if (!readChannel(rawStride, stream, strideSize, compression)) {
-                    qCDebug(LOG_PSDPLUGIN) << "Error while reading the stream of channel" << c << "line" << y;
+                    sonicDebug() << "Error while reading the stream of channel" << c << "line" << y;
                     return false;
                 }
 
@@ -1334,7 +1329,7 @@ bool PSDHandler::read(QImage *image)
             for (qint32 y = 0, h = header.height; y < h; ++y) {
                 auto&& strideSize = strides.at(c * qsizetype(h) + y);
                 if (!readChannel(rawStride, stream, strideSize, compression)) {
-                    qCDebug(LOG_PSDPLUGIN) << "Error while reading the stream of channel" << c << "line" << y;
+                    sonicDebug() << "Error while reading the stream of channel" << c << "line" << y;
                     return false;
                 }
 
@@ -1372,7 +1367,7 @@ bool PSDHandler::read(QImage *image)
 
     // Resolution info
     if (!setResolution(img, irs)) {
-        // qCDebug(LOG_PSDPLUGIN) << "No resolution info found!";
+        // sonicDebug() << "No resolution info found!";
     }
 
     // ICC profile
@@ -1398,12 +1393,12 @@ bool PSDHandler::read(QImage *image)
 
     // XMP data
     if (!setXmpData(img, irs)) {
-        // qCDebug(LOG_PSDPLUGIN) << "No XMP data found!";
+        // sonicDebug() << "No XMP data found!";
     }
 
     // EXIF data
     if (!setExifData(img, d->m_exif)) {
-        // qCDebug(LOG_PSDPLUGIN) << "No EXIF data found!";
+        // sonicDebug() << "No EXIF data found!";
     }
 
     // Duotone images: color data contains the duotone specification (not documented).
@@ -1474,7 +1469,7 @@ QVariant PSDHandler::option(ImageOption option) const
 bool PSDHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_PSDPLUGIN) << "PSDHandler::canRead() called with no device";
+        sonicWarning() << "PSDHandler::canRead() called with no device";
         return false;
     }
 

@@ -21,7 +21,11 @@
 #include <QMetaEnum>
 #include <QTextStream>
 
+#include <Sonic/Logging/Log>
+
 #include "fuzzyeq.cpp"
+
+SONIC_LOGGING_COMPONENT("org.sonicde.frameworks.imageformats.writetest")
 
 QJsonObject readOptionalInfo(const QString &suffix)
 {
@@ -110,7 +114,7 @@ bool checkOptionalInfo(QImage &image, const QString &suffix)
         auto val = obj.value("value").toString();
         auto cur = image.text(key);
         if (cur != val) {
-            qDebug() << key;
+            sonicDebug() << key;
             return false;
         }
     }

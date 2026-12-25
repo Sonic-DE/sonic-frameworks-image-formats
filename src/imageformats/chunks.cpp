@@ -13,11 +13,6 @@
 #include <QColor>
 #include <QDataStream>
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_IFFPLUGIN, "kf.imageformats.plugins.iff", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_IFFPLUGIN, "kf.imageformats.plugins.iff", QtWarningMsg)
-#endif
 
 #define RECURSION_PROTECTION 10
 
@@ -363,7 +358,7 @@ IFFChunk::ChunkList IFFChunk::innerFromDevice(QIODevice *d, bool *ok, IFFChunk *
             chunk = QSharedPointer<IFFChunk>(new YUVSChunk());
         } else { // unknown chunk
             chunk = QSharedPointer<IFFChunk>(new IFFChunk());
-            qCDebug(LOG_IFFPLUGIN) << "IFFChunk::innerFromDevice(): unknown chunk" << cid;
+            sonicDebug() << "IFFChunk::innerFromDevice(): unknown chunk" << cid;
         }
 
         // change the alignment to the one of main chunk (required for unknown Maya IFF chunks)
@@ -927,7 +922,7 @@ QByteArray BODYChunk::strideRead(QIODevice *d, qint32 y, const BMHDChunk *header
         } else if (header->compression() == BMHDChunk::Compression::Uncompressed) {
             rr = d->read(buf.data(), buf.size()); // never seen
         } else {
-            qCDebug(LOG_IFFPLUGIN) << "BODYChunk::strideRead(): unknown compression" << header->compression();
+            sonicDebug() << "BODYChunk::strideRead(): unknown compression" << header->compression();
         }
         if ((rr != readSize && lineCompressed) || (rr < 1))
             return {};
@@ -1161,7 +1156,7 @@ QByteArray BODYChunk::deinterleave(const QByteArray &planes, qint32 y, const BMH
                 }
             }
             if (wrongIdx) {
-                qCWarning(LOG_IFFPLUGIN) << "BODYChunk::deinterleave(): HAM palette index out of range!";
+                sonicWarning() << "BODYChunk::deinterleave(): HAM palette index out of range!";
             }
         } else if ((modeId & CAMGChunk::ModeId::HalfBrite) && (cmap) &&
                    (bitplanes >= BITPLANES_HALFBRIDE_MIN && bitplanes <= BITPLANES_HALFBRIDE_MAX)) {
@@ -1195,7 +1190,7 @@ QByteArray BODYChunk::deinterleave(const QByteArray &planes, qint32 y, const BMH
                 }
             }
             if (wrongIdx) {
-                qCWarning(LOG_IFFPLUGIN) << "BODYChunk::deinterleave(): HalfBrite palette index out of range!";
+                sonicWarning() << "BODYChunk::deinterleave(): HalfBrite palette index out of range!";
             }
         } else {
             // From A Quick Introduction to IFF.txt:
@@ -1557,7 +1552,7 @@ QImage::Format FORMChunk::iffFormat() const
 
             return QImage::Format_Grayscale8;
         }
-        qCDebug(LOG_IFFPLUGIN) << "FORMChunk::format(): Unsupported" << h->bitplanes() << "bitplanes";
+        sonicDebug() << "FORMChunk::format(): Unsupported" << h->bitplanes() << "bitplanes";
     }
 
     return QImage::Format_Invalid;
@@ -3544,7 +3539,7 @@ QByteArray RBODChunk::strideRead(QIODevice *d, qint32 y, const RGHDChunk *header
             }
             planes = _readBuffer.mid(y * readSize, readSize);
         } else {
-            qCDebug(LOG_IFFPLUGIN) << "RBODChunk::strideRead(): unknown compression" << header->compression();
+            sonicDebug() << "RBODChunk::strideRead(): unknown compression" << header->compression();
         }
         if (planes.size() != readSize) {
             return {};
@@ -4106,7 +4101,7 @@ QByteArray DBODChunk::strideRead(QIODevice *d, qint32, const DGBLChunk *header, 
             }
         }
     } else {
-        qCDebug(LOG_IFFPLUGIN) << "DBODChunk::strideRead(): unknown compression" << header->compression();
+        sonicDebug() << "DBODChunk::strideRead(): unknown compression" << header->compression();
     }
 
     // Uncompressed, Rle and TvDeepCompression: one line at a time.
@@ -4140,7 +4135,7 @@ quint32 DBODChunk::strideSize(const DGBLChunk *header, const DPELChunk *pel, con
     const auto sizeInBits = quint64(width) * quint64(depth);
     const auto sizeInBytes = (sizeInBits + 7) / 8;
     if (sizeInBytes > std::numeric_limits<quint32>::max()) {
-        qWarning() << "DBODChunk::strideSize(): size overflow" << sizeInBytes;
+        sonicWarning() << "DBODChunk::strideSize(): size overflow" << sizeInBytes;
         return 0;
     }
     return sizeInBytes;
@@ -4502,7 +4497,7 @@ QList<QRgb> PCHGChunk::palette(qint32 y) const
 // This function expects a single QByteArray laid out as:
 //   [ tree (treeSize bytes, even) | compressed bitstream (... bytes) ]
 //
-// On any error, logs with qCCritical(LOG_IFFPLUGIN) and returns {}.
+// On any error, logs with sonicCritical() and returns {}.
 // ----------------------------------------------------------------------------
 //
 // NOTE: Sebastiano Vigna, the author of the PCHG specification and the ASM
@@ -4537,15 +4532,15 @@ static QByteArray pchgFastDecomp(const QByteArray& input, int treeSize, int orig
 
     // Basic validation
     if (treeSize <= 0 || (treeSize & 1)) {
-        qCCritical(LOG_IFFPLUGIN) << "Invalid treeSize (must be positive and even)" << treeSize;
+        sonicCritical() << "Invalid treeSize (must be positive and even)" << treeSize;
         return {};
     }
     if (input.size() < treeSize) {
-        qCCritical(LOG_IFFPLUGIN) << "Input too small for treeSize" << input.size() << treeSize;
+        sonicCritical() << "Input too small for treeSize" << input.size() << treeSize;
         return {};
     }
     if (originalSize < 0) {
-        qCCritical(LOG_IFFPLUGIN) << "Invalid originalSize" << originalSize;
+        sonicCritical() << "Invalid originalSize" << originalSize;
         return {};
     }
 
@@ -4556,7 +4551,7 @@ static QByteArray pchgFastDecomp(const QByteArray& input, int treeSize, int orig
     const int treeBytes = treeSize;
     const int treeWords = treeBytes / 2;
     if (treeWords <= 0) {
-        qCCritical(LOG_IFFPLUGIN) << "Tree has zero words";
+        sonicCritical() << "Tree has zero words";
         return {};
     }
 
@@ -4564,7 +4559,7 @@ static QByteArray pchgFastDecomp(const QByteArray& input, int treeSize, int orig
     const int srcBase = treeBytes; // offset where bitstream starts
     const int srcSize = totalSize - srcBase;
     if (srcSize <= 0 && originalSize > 0) {
-        qCCritical(LOG_IFFPLUGIN) << "No compressed payload present";
+        sonicCritical() << "No compressed payload present";
         return {};
     }
 
@@ -4582,8 +4577,8 @@ static QByteArray pchgFastDecomp(const QByteArray& input, int treeSize, int orig
 
     auto refill = [&]() -> bool {
         if (srcPos + 4 > srcSize) {
-            qCCritical(LOG_IFFPLUGIN) << "Compressed stream underflow while refilling bit buffer"
-                                      << "srcPos=" << srcPos << "srcSize=" << srcSize;
+            sonicCritical() << "Compressed stream underflow while refilling bit buffer"
+                            << "srcPos=" << srcPos << "srcSize=" << srcSize;
             return false;
         }
         bitbuf = read_be32(data + srcBase, srcPos, srcSize);
@@ -4609,7 +4604,7 @@ static QByteArray pchgFastDecomp(const QByteArray& input, int treeSize, int orig
         if (bit1) {
             // Case bit == 1  --> w = *(a3)
             if (a3_word < 0 || a3_word >= treeWords) {
-                qCCritical(LOG_IFFPLUGIN) << "a3 out of bounds (bit=1)" << a3_word;
+                sonicCritical() << "a3 out of bounds (bit=1)" << a3_word;
                 return {};
             }
             const int byteIndex = a3_word * 2;
@@ -4618,13 +4613,13 @@ static QByteArray pchgFastDecomp(const QByteArray& input, int treeSize, int orig
             if (w < 0) {
                 // a3 += w  (w is a signed byte offset, must be even)
                 if (w & 1) {
-                    qCCritical(LOG_IFFPLUGIN) << "Misaligned tree offset (odd)" << w;
+                    sonicCritical() << "Misaligned tree offset (odd)" << w;
                     return {};
                 }
                 const int deltaWords = w / 2; // arithmetic division, w is even in valid streams
                 const int next = a3_word + deltaWords;
                 if (next < 0 || next >= treeWords) {
-                    qCCritical(LOG_IFFPLUGIN) << "a3 out of bounds after offset" << next;
+                    sonicCritical() << "a3 out of bounds after offset" << next;
                     return {};
                 }
                 a3_word = next;
@@ -4637,7 +4632,7 @@ static QByteArray pchgFastDecomp(const QByteArray& input, int treeSize, int orig
             // Case bit == 0  --> w = *--a3 (predecrement)
             --a3_word;
             if (a3_word < 0) {
-                qCCritical(LOG_IFFPLUGIN) << "a3 underflow on predecrement";
+                sonicCritical() << "a3 underflow on predecrement";
                 return {};
             }
             const int byteIndex = a3_word * 2;
@@ -4758,7 +4753,7 @@ bool PCHGChunk::initialize(const QList<QRgb> &cmapPalette, qint32 height)
     }
 
     if (changesLoaded != qint64(totalChanges())) {
-        qCDebug(LOG_IFFPLUGIN) << "PCHGChunk::innerReadStructure(): palette changes count mismatch!";
+        sonicDebug() << "PCHGChunk::innerReadStructure(): palette changes count mismatch!";
     }
 
     return true;

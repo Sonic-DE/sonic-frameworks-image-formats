@@ -26,21 +26,14 @@
 #include <QHash>
 #include <QImage>
 #include <QImageReader>
-#include <QLoggingCategory>
 #include <QSet>
 #include <QSharedData>
 #include <QTemporaryDir>
+#include <Sonic/Logging/Log>
 
 #include <JXRGlue.h>
 #include <cstring>
 
-Q_DECLARE_LOGGING_CATEGORY(LOG_JXRPLUGIN)
-
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_JXRPLUGIN, "kf.imageformats.plugins.jxr", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_JXRPLUGIN, "kf.imageformats.plugins.jxr", QtWarningMsg)
-#endif
 
 /*!
  * \brief JXR_DENY_FLOAT_IMAGE
@@ -128,9 +121,9 @@ public:
     {
         m_tempDir = QSharedPointer<QTemporaryDir>(new QTemporaryDir);
         if (auto err = PKCreateFactory(&pFactory, PK_SDK_VERSION)) {
-            qCCritical(LOG_JXRPLUGIN) << "JXRHandlerPrivate::JXRHandlerPrivate() error while initializing the JXR factory:" << err;
+            sonicCritical() << "JXRHandlerPrivate::JXRHandlerPrivate() error while initializing the JXR factory:" << err;
         } else if (auto err = PKCreateCodecFactory(&pCodecFactory, WMP_SDK_VERSION)) {
-            qCCritical(LOG_JXRPLUGIN) << "JXRHandlerPrivate::JXRHandlerPrivate() error while initializing the JXR codec factory:" << err;
+            sonicCritical() << "JXRHandlerPrivate::JXRHandlerPrivate() error while initializing the JXR codec factory:" << err;
         }
     }
     JXRHandlerPrivate(const JXRHandlerPrivate &other) = default;
@@ -139,22 +132,22 @@ public:
     {
         if (pDecoder) {
             if (auto err = pDecoder->Release(&pDecoder)) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the decoder:" << err;
+                sonicWarning() << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the decoder:" << err;
             }
         }
         if (pEncoder) {
             if (auto err = pEncoder->Release(&pEncoder)) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the encoder:" << err;
+                sonicWarning() << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the encoder:" << err;
             }
         }
         if (pCodecFactory) {
             if (auto err = pCodecFactory->Release(&pCodecFactory)) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the codec factory:" << err;
+                sonicWarning() << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the codec factory:" << err;
             }
         }
         if (pFactory) {
             if (auto err = pFactory->Release(&pFactory)) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the factory:" << err;
+                sonicWarning() << "JXRHandlerPrivate::JXRHandlerPrivate() error while releasing the factory:" << err;
             }
         }
     }
@@ -317,7 +310,7 @@ public:
             return pixelFormatGUID;
         }
         if (auto err = pDecoder->GetPixelFormat(pDecoder, &pixelFormatGUID)) {
-            qCCritical(LOG_JXRPLUGIN) << "JXRHandlerPrivate::jxrFormat() error while getting pixel format:" << err;
+            sonicCritical() << "JXRHandlerPrivate::jxrFormat() error while getting pixel format:" << err;
             return GUID_PKPixelFormatUndefined;
         }
         return pixelFormatGUID;
@@ -443,12 +436,12 @@ public:
         }
         qint32 w = 0, h = 0;
         if (auto err = pDecoder->GetSize(pDecoder, &w, &h)) {
-            qCCritical(LOG_JXRPLUGIN) << "JXRHandlerPrivate::imageSize() error while getting the image size:" << err;
+            sonicCritical() << "JXRHandlerPrivate::imageSize() error while getting the image size:" << err;
             return {};
         }
         if (w > JXR_MAX_IMAGE_WIDTH || h > JXR_MAX_IMAGE_HEIGHT || w < 1 || h < 1) {
-            qCCritical(LOG_JXRPLUGIN) << "JXRHandlerPrivate::imageSize() Maximum image size is limited to" << JXR_MAX_IMAGE_WIDTH << "x"
-                                      << JXR_MAX_IMAGE_HEIGHT << "pixels";
+            sonicCritical() << "JXRHandlerPrivate::imageSize() Maximum image size is limited to" << JXR_MAX_IMAGE_WIDTH << "x"
+                            << JXR_MAX_IMAGE_HEIGHT << "pixels";
             return {};
         }
         return QSize(w, h);
@@ -605,16 +598,16 @@ public:
             return false;
         }
         if (auto err = pEncoder->Terminate(pEncoder)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::finalizeWriting() error while terminating the encoder:" << err;
+            sonicWarning() << "JXRHandlerPrivate::finalizeWriting() error while terminating the encoder:" << err;
             return false;
         }
         if (auto err = pEncoder->Release(&pEncoder)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::finalizeWriting() error while releasing the encoder:" << err;
+            sonicWarning() << "JXRHandlerPrivate::finalizeWriting() error while releasing the encoder:" << err;
             return false;
         }
 
         if (!deviceCopy(device, m_jxrFile.data())) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::finalizeWriting() error while writing in the target device";
+            sonicWarning() << "JXRHandlerPrivate::finalizeWriting() error while writing in the target device";
             return false;
         }
         return true;
@@ -802,7 +795,7 @@ public:
         auto xmp = image.text(QStringLiteral(META_KEY_XMP_ADOBE)).toUtf8();
         if (!xmp.isNull()) {
             if (auto err = PKImageEncode_SetXMPMetadata_WMP(pEncoder, reinterpret_cast<const quint8 *>(xmp.constData()), xmp.size())) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting XMP data:" << err;
+                sonicWarning() << "JXRHandler::write() error while setting XMP data:" << err;
             }
         }
 
@@ -810,16 +803,16 @@ public:
         if (!exif.isEmpty()) {
             auto exifIfd = exif.exifIfdByteArray(QDataStream::LittleEndian, MicroExif::V2);
             if (auto err = PKImageEncode_SetEXIFMetadata_WMP(pEncoder, reinterpret_cast<const quint8 *>(exifIfd.constData()), exifIfd.size())) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting EXIF data:" << err;
+                sonicWarning() << "JXRHandler::write() error while setting EXIF data:" << err;
             }
             auto gpsIfd = exif.gpsIfdByteArray(QDataStream::LittleEndian, MicroExif::V2);
             if (auto err = PKImageEncode_SetGPSInfoMetadata_WMP(pEncoder, reinterpret_cast<const quint8 *>(gpsIfd.constData()), gpsIfd.size())) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting GPS data:" << err;
+                sonicWarning() << "JXRHandler::write() error while setting GPS data:" << err;
             }
         }
 
         if (auto err = pEncoder->SetDescriptiveMetadata(pEncoder, &meta)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting descriptive data:" << err;
+            sonicWarning() << "JXRHandler::write() error while setting descriptive data:" << err;
         }
     }
 
@@ -976,7 +969,7 @@ private:
             return false;
         }
         if (!deviceCopy(file.data(), device)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::readDevice() error while writing in the target device";
+            sonicWarning() << "JXRHandlerPrivate::readDevice() error while writing in the target device";
             return false;
         }
         file->close();
@@ -1000,7 +993,7 @@ private:
         PKAlloc_SetLimit(size_t(QImageReader::allocationLimit()) * 1024 * 1024);
 #endif
         if (auto err = pCodecFactory->CreateDecoderFromFile(qUtf8Printable(fileName()), &pDecoder)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::initDecoder() unable to create decoder:" << err;
+            sonicWarning() << "JXRHandlerPrivate::initDecoder() unable to create decoder:" << err;
             return false;
         }
         setTransformation(JXRHandlerPrivate::orientationToTransformation(pDecoder->WMP.wmiI.oOrientation));
@@ -1017,7 +1010,7 @@ private:
             return false;
         }
         if (auto err = pCodecFactory->CreateCodec(&IID_PKImageWmpEncode, (void **)&pEncoder)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandlerPrivate::initEncoder() unable to create encoder:" << err;
+            sonicWarning() << "JXRHandlerPrivate::initEncoder() unable to create encoder:" << err;
             return false;
         }
         pEncoder->WMP.oOrientation = JXRHandlerPrivate::transformationToOrientation(transformation());
@@ -1079,7 +1072,7 @@ bool JXRHandler::read(QImage *outImage)
     // resolution
     float hres = 0, vres = 0;
     if (auto err = d->pDecoder->GetResolution(d->pDecoder, &hres, &vres)) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() error while reading resolution:" << err;
+        sonicWarning() << "JXRHandler::read() error while reading resolution:" << err;
     } else {
         const qint32 hdpm = dpi2ppm(hres);
         if (hdpm > 0) {
@@ -1099,27 +1092,27 @@ bool JXRHandler::read(QImage *outImage)
     PKRect rect = {0, 0, img.width(), img.height()};
     if (IsEqualGUID(convFmt, GUID_PKPixelFormatUndefined)) { // direct storing
         if (auto err = d->pDecoder->Copy(d->pDecoder, &rect, img.bits(), img.bytesPerLine())) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() unable to copy data:" << err;
+            sonicWarning() << "JXRHandler::read() unable to copy data:" << err;
             return false;
         }
     } else { // conversion to a known format
         PKFormatConverter *pConverter = nullptr;
         if (auto err = d->pCodecFactory->CreateFormatConverter(&pConverter)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() unable to create the converter:" << err;
+            sonicWarning() << "JXRHandler::read() unable to create the converter:" << err;
             return false;
         }
         if (auto err = pConverter->Initialize(pConverter, d->pDecoder, nullptr, convFmt)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() unable to initialize the converter:" << err;
+            sonicWarning() << "JXRHandler::read() unable to initialize the converter:" << err;
             if (auto err = pConverter->Release(&pConverter)) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() error while releasing the converter:" << err;
+                sonicWarning() << "JXRHandler::read() error while releasing the converter:" << err;
             }
             return false;
         }
         if (d->pDecoder->WMP.wmiI.cBitsPerUnit == size_t(img.depth())) { // in place conversion
             if (auto err = pConverter->Copy(pConverter, &rect, img.bits(), img.bytesPerLine())) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() unable to copy converted data:" << err;
+                sonicWarning() << "JXRHandler::read() unable to copy converted data:" << err;
                 if (auto err = pConverter->Release(&pConverter)) {
-                    qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() error while releasing the converter:" << err;
+                    sonicWarning() << "JXRHandler::read() error while releasing the converter:" << err;
                 }
                 return false;
             }
@@ -1128,17 +1121,17 @@ bool JXRHandler::read(QImage *outImage)
             qint64 buffSize = convStrideSize * img.height();
             qint64 limit = QImageReader::allocationLimit();
             if (limit && (buffSize + img.sizeInBytes()) > limit * 1024 * 1024) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() unable to covert due to allocation limit set:" << limit << "MiB";
+                sonicWarning() << "JXRHandler::read() unable to covert due to allocation limit set:" << limit << "MiB";
                 if (auto err = pConverter->Release(&pConverter)) {
-                    qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() error while releasing the converter:" << err;
+                    sonicWarning() << "JXRHandler::read() error while releasing the converter:" << err;
                 }
                 return false;
             }
             QVector<quint8> ba(buffSize);
             if (auto err = pConverter->Copy(pConverter, &rect, ba.data(), convStrideSize)) {
-                qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() unable to copy converted data:" << err;
+                sonicWarning() << "JXRHandler::read() unable to copy converted data:" << err;
                 if (auto err = pConverter->Release(&pConverter)) {
-                    qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() error while releasing the converter:" << err;
+                    sonicWarning() << "JXRHandler::read() error while releasing the converter:" << err;
                 }
                 return false;
             }
@@ -1147,7 +1140,7 @@ bool JXRHandler::read(QImage *outImage)
             }
         }
         if (auto err = pConverter->Release(&pConverter)) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandler::read() error while releasing the converter:" << err;
+            sonicWarning() << "JXRHandler::read() error while releasing the converter:" << err;
         }
     }
 
@@ -1192,11 +1185,11 @@ bool JXRHandler::write(const QImage &image)
     // JXR is stored in a TIFF V6 container that is limited to 4GiB. The size
     // is limited to 4GB to leave room for IFDs, Metadata, etc...
     if (qint64(image.sizeInBytes()) > 4000000000ll) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() image too large: the image cannot exceed 4GB.";
+        sonicWarning() << "JXRHandler::write() image too large: the image cannot exceed 4GB.";
         return false;
     }
     if (image.width() > JXR_MAX_IMAGE_WIDTH || image.height() > JXR_MAX_IMAGE_HEIGHT) {
-        qCCritical(LOG_JXRPLUGIN) << "JXRHandler::write() Maximum image size is limited to" << JXR_MAX_IMAGE_WIDTH << "x" << JXR_MAX_IMAGE_HEIGHT << "pixels";
+        sonicCritical() << "JXRHandler::write() Maximum image size is limited to" << JXR_MAX_IMAGE_WIDTH << "x" << JXR_MAX_IMAGE_HEIGHT << "pixels";
         return {};
     }
 
@@ -1205,7 +1198,7 @@ bool JXRHandler::write(const QImage &image)
     }
     struct WMPStream *pEncodeStream = nullptr;
     if (auto err = d->pFactory->CreateStreamFromFilename(&pEncodeStream, qUtf8Printable(d->fileName()), "wb")) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() unable to create stream:" << err;
+        sonicWarning() << "JXRHandler::write() unable to create stream:" << err;
         return false;
     }
 
@@ -1213,7 +1206,7 @@ bool JXRHandler::write(const QImage &image)
     auto qi = d->imageToSave(image);
     auto jxlfmt = d->exactFormat(qi.format());
     if (IsEqualGUID(jxlfmt, GUID_PKPixelFormatUndefined)) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() something wrong when calculating the target format for" << qi.format();
+        sonicWarning() << "JXRHandler::write() something wrong when calculating the target format for" << qi.format();
         return false;
     }
 #ifndef JXR_DISABLE_BGRA_HACK
@@ -1234,25 +1227,25 @@ bool JXRHandler::write(const QImage &image)
     // initialize the codec parameters
     CWMIStrCodecParam wmiSCP;
     if (!d->initCodecParameters(&wmiSCP, qi)) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() something wrong when calculating encoder parameters for" << qi.format();
+        sonicWarning() << "JXRHandler::write() something wrong when calculating encoder parameters for" << qi.format();
         return false;
     }
     if (auto err = d->pEncoder->Initialize(d->pEncoder, pEncodeStream, &wmiSCP, sizeof(wmiSCP))) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while initializing the encoder:" << err;
+        sonicWarning() << "JXRHandler::write() error while initializing the encoder:" << err;
         return false;
     }
 
     // setting mandatory image info
     if (auto err = d->pEncoder->SetPixelFormat(d->pEncoder, jxlfmt)) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting the image format:" << err;
+        sonicWarning() << "JXRHandler::write() error while setting the image format:" << err;
         return false;
     }
     if (auto err = d->pEncoder->SetSize(d->pEncoder, qi.width(), qi.height())) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting the image size:" << err;
+        sonicWarning() << "JXRHandler::write() error while setting the image size:" << err;
         return false;
     }
     if (auto err = d->pEncoder->SetResolution(d->pEncoder, dppm2dpi(qi.dotsPerMeterX()), dppm2dpi(qi.dotsPerMeterY()))) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting the image resolution:" << err;
+        sonicWarning() << "JXRHandler::write() error while setting the image resolution:" << err;
         return false;
     }
 
@@ -1260,14 +1253,14 @@ bool JXRHandler::write(const QImage &image)
     auto cs = qi.colorSpace().iccProfile();
     if (!cs.isEmpty()) {
         if (auto err = d->pEncoder->SetColorContext(d->pEncoder, reinterpret_cast<quint8 *>(cs.data()), cs.size())) {
-            qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while setting ICC profile:" << err;
+            sonicWarning() << "JXRHandler::write() error while setting ICC profile:" << err;
         }
     }
     d->updateTextMetadata(image);
 
     // writing the image
     if (auto err = d->pEncoder->WritePixels(d->pEncoder, qi.height(), qi.bits(), qi.bytesPerLine())) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::write() error while encoding the image:" << err;
+        sonicWarning() << "JXRHandler::write() error while encoding the image:" << err;
         return false;
     }
     if (!d->finalizeWriting(device())) {
@@ -1361,7 +1354,7 @@ bool JXRHandler::canRead() const
 bool JXRHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_JXRPLUGIN) << "JXRHandler::canRead() called with no device";
+        sonicWarning() << "JXRHandler::canRead() called with no device";
         return false;
     }
 

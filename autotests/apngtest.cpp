@@ -9,6 +9,10 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <Sonic/Logging/Log>
+
+SONIC_LOGGING_COMPONENT("org.sonicde.frameworks.imageformats.apngtest")
+
 namespace {
 // QPainter and ffmpeg may round half-transparent blends one step apart.
 bool fuzzyEqual(const QImage& actual, const QImage& expected)
@@ -24,7 +28,7 @@ bool fuzzyEqual(const QImage& actual, const QImage& expected)
         for (int x = 0; x < a.width(); ++x) {
             if (qAbs(qRed(la[x]) - qRed(le[x])) > 1 || qAbs(qGreen(la[x]) - qGreen(le[x])) > 1 || qAbs(qBlue(la[x]) - qBlue(le[x])) > 1
                 || qAbs(qAlpha(la[x]) - qAlpha(le[x])) > 1) {
-                qWarning() << "pixel" << x << y << Qt::hex << la[x] << "expected" << le[x];
+                sonicWarning() << "pixel" << x << y << Qt::hex << la[x] << "expected" << le[x];
                 return false;
             }
         }

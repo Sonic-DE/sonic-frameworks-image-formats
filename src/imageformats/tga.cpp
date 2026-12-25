@@ -30,17 +30,12 @@
 #include <QDataStream>
 #include <QDateTime>
 #include <QImage>
-#include <QLoggingCategory>
+#include <Sonic/Logging/Log>
 
 typedef quint32 uint;
 typedef quint16 ushort;
 typedef quint8 uchar;
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_TGAPLUGIN, "kf.imageformats.plugins.tga", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_TGAPLUGIN, "kf.imageformats.plugins.tga", QtWarningMsg)
-#endif
 
 #ifndef TGA_V2E_AS_DEFAULT
 /*
@@ -598,7 +593,7 @@ static bool LoadTGA(QIODevice *dev, const TgaHeader &tga, QImage &img)
 {
     img = imageAlloc(tga.width, tga.height, imageFormat(tga));
     if (img.isNull()) {
-        qCWarning(LOG_TGAPLUGIN) << "LoadTGA: Failed to allocate image, invalid dimensions?" << QSize(tga.width, tga.height);
+        sonicWarning() << "LoadTGA: Failed to allocate image, invalid dimensions?" << QSize(tga.width, tga.height);
         return false;
     }
 
@@ -610,7 +605,7 @@ static bool LoadTGA(QIODevice *dev, const TgaHeader &tga, QImage &img)
     qint32 line_size = qint32(tga.width) * pixel_size;
     qint64 size = qint64(tga.height) * line_size;
     if (size < 1) {
-        //          qCDebug(LOG_TGAPLUGIN) << "This TGA file is broken with size " << size;
+        //          sonicDebug() << "This TGA file is broken with size " << size;
         return false;
     }
 
@@ -678,7 +673,7 @@ static bool LoadTGA(QIODevice *dev, const TgaHeader &tga, QImage &img)
     for (int y = y_start; y != y_end; y += y_step) {
         auto tgaLine = readTgaLine(dev, pixel_size, line_size, info.rle, cache);
         if (tgaLine.size() != qsizetype(line_size)) {
-            qCWarning(LOG_TGAPLUGIN) << "LoadTGA: Error while decoding a TGA raw line";
+            sonicWarning() << "LoadTGA: Error while decoding a TGA raw line";
             valid = false;
             break;
         }
@@ -742,7 +737,7 @@ static bool LoadTGA(QIODevice *dev, const TgaHeader &tga, QImage &img)
     }
 
     if (!cache.isEmpty() && valid) {
-        qCDebug(LOG_TGAPLUGIN) << "LoadTGA: Found unused image data";
+        sonicDebug() << "LoadTGA: Found unused image data";
     }
 
     return valid;
@@ -798,12 +793,12 @@ bool TGAHandler::canRead() const
 
 bool TGAHandler::read(QImage *outImage)
 {
-    // qCDebug(LOG_TGAPLUGIN) << "Loading TGA file!";
+    // sonicDebug() << "Loading TGA file!";
 
     auto dev = device();
     auto&& tga = d->m_header;
     if (!peekHeader(dev, tga) || !IsSupported(tga)) {
-        //         qCDebug(LOG_TGAPLUGIN) << "This TGA file is not valid.";
+        //         sonicDebug() << "This TGA file is not valid.";
         return false;
     }
 
@@ -822,19 +817,19 @@ bool TGAHandler::read(QImage *outImage)
 
     // Check image file format.
     if (dev->atEnd()) {
-        //         qCDebug(LOG_TGAPLUGIN) << "This TGA file is not valid.";
+        //         sonicDebug() << "This TGA file is not valid.";
         return false;
     }
 
     QImage img;
     if (!LoadTGA(dev, tga, img)) {
-        //         qCDebug(LOG_TGAPLUGIN) << "Error loading TGA file.";
+        //         sonicDebug() << "Error loading TGA file.";
         return false;
     } else if (!imageId.isEmpty()) {
         img.setText(QStringLiteral(META_KEY_TITLE), QString::fromLatin1(imageId));
     }
     if (!readMetadata(img)) {
-        qCDebug(LOG_TGAPLUGIN) << "read: error while reading metadata";
+        sonicDebug() << "read: error while reading metadata";
     }
 
     *outImage = img;
@@ -1063,7 +1058,7 @@ bool TGAHandler::writeMetadata(const QImage &image)
         return false;
     }
     if (dev->isSequential()) {
-        qCInfo(LOG_TGAPLUGIN) << "writeMetadata: unable to save metadata on a sequential device";
+        sonicInfo() << "writeMetadata: unable to save metadata on a sequential device";
         return true;
     }
 
@@ -1078,7 +1073,7 @@ bool TGAHandler::writeMetadata(const QImage &image)
     // for the development area I roughly estimate 4096 KiB (profile, exif and xmp) they should always be less.
     auto reqBytes = qint64(d->m_subType == TGAHandlerPrivate::subTypeTGA_V2E() ? 4096 * 1024 : 1024);
     if (dev->pos() > std::numeric_limits<quint32>::max() - reqBytes) {
-        qCInfo(LOG_TGAPLUGIN) << "writeMetadata: there is no enough space for metadata";
+        sonicInfo() << "writeMetadata: there is no enough space for metadata";
         return true;
     }
 
@@ -1171,7 +1166,7 @@ bool TGAHandler::readMetadata(QImage &image)
         return false;
     }
     if (dev->isSequential()) {
-        qCInfo(LOG_TGAPLUGIN) << "readMetadata: unable to load metadata on a sequential device";
+        sonicInfo() << "readMetadata: unable to load metadata on a sequential device";
         return true;
     }
 
@@ -1239,7 +1234,7 @@ bool TGAHandler::readMetadata(QImage &image)
                 return false;
             }
             if (f.size > DEV_TAG_MAX_SIZE) {
-                qCWarning(LOG_TGAPLUGIN) << "readMetadata: the size of TAG" << f.tagId << "is larger than" << (DEV_TAG_MAX_SIZE/1024/1024) << "MiB, so it will be ignored";
+                sonicWarning() << "readMetadata: the size of TAG" << f.tagId << "is larger than" << (DEV_TAG_MAX_SIZE / 1024 / 1024) << "MiB, so it will be ignored";
                 continue;
             }
             if (f.tagId == TGA_EXIF_TAGID) {
@@ -1340,13 +1335,13 @@ QVariant TGAHandler::option(ImageOption option) const
 bool TGAHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_TGAPLUGIN) << "TGAHandler::canRead() called with no device";
+        sonicWarning() << "TGAHandler::canRead() called with no device";
         return false;
     }
 
     TgaHeader tga;
     if (!peekHeader(device, tga)) {
-        qCDebug(LOG_TGAPLUGIN) << "TGAHandler::canRead() error while reading the header";
+        sonicDebug() << "TGAHandler::canRead() error while reading the header";
         return false;
     }
 

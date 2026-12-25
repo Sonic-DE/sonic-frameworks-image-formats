@@ -13,13 +13,7 @@
 
 #include <QDataStream>
 #include <QImage>
-#include <QLoggingCategory>
-
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_RASPLUGIN, "kf.imageformats.plugins.ras", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_RASPLUGIN, "kf.imageformats.plugins.ras", QtWarningMsg)
-#endif
+#include <Sonic/Logging/Log>
 
 /* *** RAS_MAX_IMAGE_WIDTH and RAS_MAX_IMAGE_HEIGHT ***
  * The maximum size in pixel allowed by the plugin.
@@ -79,7 +73,7 @@ static QDataStream &operator>>(QDataStream &s, RasHeader &head)
     s >> head.Type;
     s >> head.ColorMapType;
     s >> head.ColorMapLength;
-    // qCDebug(LOG_RASPLUGIN) << "MagicNumber: " << head.MagicNumber
+    // sonicDebug() << "MagicNumber: " << head.MagicNumber
     //                        << "Width: " << head.Width
     //                        << "Height: " << head.Height
     //                        << "Depth: " << head.Depth
@@ -224,7 +218,7 @@ static bool LoadRAS(QDataStream &s, const RasHeader &ras, QImage &img)
     if (rasLineSize & 1)
         ++rasLineSize;
     if (rasLineSize > kMaxQVectorSize) {
-        qCWarning(LOG_RASPLUGIN) << "LoadRAS() unsupported line size" << rasLineSize;
+        sonicWarning() << "LoadRAS() unsupported line size" << rasLineSize;
         return false;
     }
 
@@ -262,7 +256,7 @@ static bool LoadRAS(QDataStream &s, const RasHeader &ras, QImage &img)
     for (quint32 y = 0; y < ras.Height; ++y) {
         auto rasLine = dec.readLine(rasLineSize);
         if (rasLine.size() != rasLineSize) {
-            qCWarning(LOG_RASPLUGIN) << "LoadRAS() unable to read line" << y << ": the seems corrupted!";
+            sonicWarning() << "LoadRAS() unable to read line" << y << ": the seems corrupted!";
             return false;
         }
 
@@ -351,8 +345,8 @@ static bool LoadRAS(QDataStream &s, const RasHeader &ras, QImage &img)
             continue;
         }
 
-        qCWarning(LOG_RASPLUGIN) << "LoadRAS() unsupported format!"
-                                 << "ColorMapType:" << ras.ColorMapType << "Type:" << ras.Type << "Depth:" << ras.Depth;
+        sonicWarning() << "LoadRAS() unsupported format!"
+                       << "ColorMapType:" << ras.ColorMapType << "Type:" << ras.Type << "Depth:" << ras.Depth;
         return false;
     }
 
@@ -388,7 +382,7 @@ bool RASHandler::canRead() const
 bool RASHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_RASPLUGIN) << "RASHandler::canRead() called with no device";
+        sonicWarning() << "RASHandler::canRead() called with no device";
         return false;
     }
 
@@ -414,19 +408,19 @@ bool RASHandler::read(QImage *outImage)
     s >> ras;
 
     if (ras.ColorMapLength > kMaxQVectorSize) {
-        qCWarning(LOG_RASPLUGIN) << "LoadRAS() unsupported image color map length in file header" << ras.ColorMapLength;
+        sonicWarning() << "LoadRAS() unsupported image color map length in file header" << ras.ColorMapLength;
         return false;
     }
 
     // Check supported file types.
     if (!IsSupported(ras)) {
-        // qCDebug(LOG_RASPLUGIN) << "This RAS file is not supported.";
+        // sonicDebug() << "This RAS file is not supported.";
         return false;
     }
 
     QImage img;
     if (!LoadRAS(s, ras, img)) {
-        // qCDebug(LOG_RASPLUGIN) << "Error loading RAS file.";
+        // sonicDebug() << "Error loading RAS file.";
         return false;
     }
 

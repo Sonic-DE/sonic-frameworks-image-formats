@@ -18,11 +18,8 @@
 #include <QFile>
 #include <QIODevice>
 #include <QImage>
-#include <QLoggingCategory>
 #include <QXmlStreamReader>
-
-Q_DECLARE_LOGGING_CATEGORY(LOG_KRAPLUGIN)
-Q_LOGGING_CATEGORY(LOG_KRAPLUGIN, "kf.imageformats.plugins.kra", QtWarningMsg)
+#include <Sonic/Logging/Log>
 
 #define ORA_MAGIC QByteArrayView("image/openraster")
 #define KRA_MAGIC QByteArrayView("application/x-krita")
@@ -82,7 +79,7 @@ static bool addMetadata(QImage *image, const QByteArray& rawXml)
                 image->setText(QStringLiteral(META_KEY_COPYRIGHT), text);
             }
             else {
-                qCDebug(LOG_KRAPLUGIN) << "Unmanaged metadata:" << key << text;
+                sonicDebug() << "Unmanaged metadata:" << key << text;
             }
         }
     }
@@ -103,7 +100,7 @@ bool KraHandler::read(QImage *image)
     }
     const KZipFileEntry *fileZipEntry = static_cast<const KZipFileEntry *>(entry);
     if (!image->loadFromData(fileZipEntry->data(), "PNG")) {
-        qCCritical(LOG_KRAPLUGIN) << "Invalid image.";
+        sonicCritical() << "Invalid image.";
         return false;
     }
 
@@ -114,7 +111,7 @@ bool KraHandler::read(QImage *image)
     }
     const KZipFileEntry *metaZipEntry = static_cast<const KZipFileEntry *>(metaEntry);
     if (!addMetadata(image, metaZipEntry->data())) {
-        qCWarning(LOG_KRAPLUGIN) << "XML metadat seems invalid.";
+        sonicWarning() << "XML metadat seems invalid.";
     }
 
     return true;
@@ -123,7 +120,7 @@ bool KraHandler::read(QImage *image)
 bool KraHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_KRAPLUGIN) << "KraHandler::canRead() called with no device";
+        sonicWarning() << "KraHandler::canRead() called with no device";
         return false;
     }
     if (device->isSequential()) {

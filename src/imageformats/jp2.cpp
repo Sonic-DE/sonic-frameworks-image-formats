@@ -12,16 +12,11 @@
 #include <QColorSpace>
 #include <QIODevice>
 #include <QImage>
-#include <QLoggingCategory>
 #include <QThread>
+#include <Sonic/Logging/Log>
 
 #include <openjpeg.h>
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_JP2PLUGIN, "kf.imageformats.plugins.jp2", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_JP2PLUGIN, "kf.imageformats.plugins.jp2", QtWarningMsg)
-#endif
 
 /* *** JP2_MAX_IMAGE_WIDTH and JP2_MAX_IMAGE_HEIGHT ***
  * The maximum size in pixel allowed by the plugin.
@@ -54,19 +49,19 @@ Q_LOGGING_CATEGORY(LOG_JP2PLUGIN, "kf.imageformats.plugins.jp2", QtWarningMsg)
 static void error_callback(const char *msg, void *client_data)
 {
     Q_UNUSED(client_data)
-    qCCritical(LOG_JP2PLUGIN) << msg;
+    sonicCritical() << msg;
 }
 
 [[maybe_unused]] static void warning_callback(const char* msg, void* client_data)
 {
     Q_UNUSED(client_data)
-    qCWarning(LOG_JP2PLUGIN) << msg;
+    sonicWarning() << msg;
 }
 
 [[maybe_unused]] static void info_callback(const char* msg, void* client_data)
 {
     Q_UNUSED(client_data)
-    qCInfo(LOG_JP2PLUGIN) << msg;
+    sonicInfo() << msg;
 }
 
 static OPJ_SIZE_T jp2_read(void *p_buffer, OPJ_SIZE_T p_nb_bytes, void *p_user_data)
@@ -215,9 +210,9 @@ public:
     void enableThreads(opj_codec_t *codec) const
     {
         if (!opj_has_thread_support()) {
-            qCInfo(LOG_JP2PLUGIN) << "OpenJPEG doesn't support multi-threading!";
+            sonicInfo() << "OpenJPEG doesn't support multi-threading!";
         } else if (!opj_codec_set_threads(codec, std::max(1, QThread::idealThreadCount() / 2))) {
-            qCWarning(LOG_JP2PLUGIN) << "Unable to enable multi-threading!";
+            sonicWarning() << "Unable to enable multi-threading!";
         }
     }
 
@@ -259,13 +254,13 @@ public:
 
         opj_set_default_decoder_parameters(&m_dparameters);
         if (!opj_setup_decoder(m_jp2_codec, &m_dparameters)) {
-            qCCritical(LOG_JP2PLUGIN) << "Failed to setup JP2 decoder!";
+            sonicCritical() << "Failed to setup JP2 decoder!";
             resetDecoder();
             return false;
         }
 
         if (!opj_read_header(m_jp2_stream, m_jp2_codec, &m_jp2_image)) {
-            qCCritical(LOG_JP2PLUGIN) << "Failed to read JP2 header!";
+            sonicCritical() << "Failed to read JP2 header!";
             resetDecoder();
             return false;
         }
@@ -360,7 +355,7 @@ public:
         }
 
         if (!opj_decode(m_jp2_codec, m_jp2_stream, m_jp2_image)) {
-            qCCritical(LOG_JP2PLUGIN) << "Failed to decoding JP2 image!";
+            sonicCritical() << "Failed to decoding JP2 image!";
             resetDecoder();
             return {};
         }
@@ -394,23 +389,23 @@ public:
     bool checkSizeLimits(qint32 width, qint32 height, qint32 nchannels) const
     {
         if (width > JP2_MAX_IMAGE_WIDTH || height > JP2_MAX_IMAGE_HEIGHT) {
-            qCCritical(LOG_JP2PLUGIN) << "Maximum image size is limited to" << JP2_MAX_IMAGE_WIDTH << "x" << JP2_MAX_IMAGE_HEIGHT << "pixels";
+            sonicCritical() << "Maximum image size is limited to" << JP2_MAX_IMAGE_WIDTH << "x" << JP2_MAX_IMAGE_HEIGHT << "pixels";
             return false;
         }
 
         if (width < 1 || height < 1) {
-            qCCritical(LOG_JP2PLUGIN) << "The image size" << width << "x" << height << "pixels is not valid";
+            sonicCritical() << "The image size" << width << "x" << height << "pixels is not valid";
             return false;
         }
 
         if (qint64(width) * qint64(height) > JP2_MAX_IMAGE_PIXELS) {
-            qCCritical(LOG_JP2PLUGIN) << "Maximum image size is limited to" << JP2_MAX_IMAGE_PIXELS << "pixels";
+            sonicCritical() << "Maximum image size is limited to" << JP2_MAX_IMAGE_PIXELS << "pixels";
             return false;
         }
 
         // OpenJPEG uses a shadow copy @32-bit/channel so we need to do a check
         if (!checkImageSize(width, height, nchannels * 4)) {
-            qCCritical(LOG_JP2PLUGIN) << "Rejecting image as it exceeds the current allocation limit.";
+            sonicCritical() << "Rejecting image as it exceeds the current allocation limit.";
             return false;
         }
 
@@ -645,7 +640,7 @@ public:
             }
         default:
             if (image.depth() > 32) {
-                qCWarning(LOG_JP2PLUGIN) << "The image is saved losing precision!";
+                sonicWarning() << "The image is saved losing precision!";
             }
             convFormat = ncomp == 4 ? QImage::Format_RGBA8888 : QImage::Format_RGBX8888;
             break;
@@ -745,13 +740,13 @@ public:
     bool writeImage(QIODevice *device, const QImage &image)
     {
         if (!imageToJp2(image)) {
-            qCCritical(LOG_JP2PLUGIN) << "Error while creating JP2 image!";
+            sonicCritical() << "Error while creating JP2 image!";
             return false;
         }
 
         std::unique_ptr<opj_codec_t, std::function<void(opj_codec_t *)>> codec(opj_create_compress(encoderFormat()), opj_destroy_codec);
         if (codec == nullptr) {
-            qCCritical(LOG_JP2PLUGIN) << "Error while creating encoder!";
+            sonicCritical() << "Error while creating encoder!";
             return false;
         }
         enableThreads(codec.get());
@@ -827,7 +822,7 @@ bool JP2Handler::canRead() const
 bool JP2Handler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_JP2PLUGIN) << "JP2Handler::canRead() called with no device";
+        sonicWarning() << "JP2Handler::canRead() called with no device";
         return false;
     }
 

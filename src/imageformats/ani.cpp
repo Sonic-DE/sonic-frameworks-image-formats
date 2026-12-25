@@ -8,19 +8,14 @@
 #include "util_p.h"
 
 #include <QImage>
-#include <QLoggingCategory>
 #include <QScopeGuard>
 #include <QVariant>
 #include <QtEndian>
 #include <QtNumeric>
+#include <Sonic/Logging/Log>
 
 #include <cstring>
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_ANIPLUGIN, "kf.imageformats.plugins.ani", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_ANIPLUGIN, "kf.imageformats.plugins.ani", QtWarningMsg)
-#endif
 
 namespace
 {
@@ -378,7 +373,7 @@ bool ANIHandler::ensureScanned() const
 
         if (chunkId == "anih") {
             if (chunkSize != sizeof(AniHeader)) {
-                qCWarning(LOG_ANIPLUGIN) << "anih chunk size does not match ANIHEADER size";
+                sonicWarning() << "anih chunk size does not match ANIHEADER size";
                 return false;
             }
 
@@ -517,22 +512,22 @@ bool ANIHandler::ensureScanned() const
     }
 
     if (m_imageCount != m_frameCount && m_imageSequence.isEmpty()) {
-        qCWarning(LOG_ANIPLUGIN) << "ANIHandler: 'nSteps' is not equal to 'nFrames' but no 'seq' entries were provided";
+        sonicWarning() << "ANIHandler: 'nSteps' is not equal to 'nFrames' but no 'seq' entries were provided";
         return false;
     }
 
     if (!m_imageSequence.isEmpty() && m_imageSequence.count() != m_imageCount) {
-        qCWarning(LOG_ANIPLUGIN) << "ANIHandler: count of entries in 'seq' does not match 'nSteps' in anih";
+        sonicWarning() << "ANIHandler: count of entries in 'seq' does not match 'nSteps' in anih";
         return false;
     }
 
     if (!m_displayRates.isEmpty() && m_displayRates.count() != m_imageCount) {
-        qCWarning(LOG_ANIPLUGIN) << "ANIHandler: count of entries in 'rate' does not match 'nSteps' in anih";
+        sonicWarning() << "ANIHandler: count of entries in 'rate' does not match 'nSteps' in anih";
         return false;
     }
 
     if (!m_frameOffsets.isEmpty() && m_frameOffsets.count() - 1 != m_frameCount) {
-        qCWarning(LOG_ANIPLUGIN) << "ANIHandler: number of actual frames does not match 'nFrames' in anih";
+        sonicWarning() << "ANIHandler: number of actual frames does not match 'nFrames' in anih";
         return false;
     }
 
@@ -543,7 +538,7 @@ bool ANIHandler::ensureScanned() const
 bool ANIHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_ANIPLUGIN) << "ANIHandler::canRead() called with no device";
+        sonicWarning() << "ANIHandler::canRead() called with no device";
         return false;
     }
     if (device->isSequential()) {

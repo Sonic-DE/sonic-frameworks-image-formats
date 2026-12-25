@@ -11,10 +11,17 @@ function(kimageformats_add_plugin plugin)
         message(FATAL_ERROR "kimageformats_add_plugin called without SOURCES parameter")
     endif()
 
+    # Each plugin's Sonic Logging component, named after its format. Plugins load into any
+    # Qt program, so they never install a message handler.
+    string(REGEX REPLACE "^kimg_" "" _format ${plugin})
+    set(_component ${CMAKE_CURRENT_BINARY_DIR}/${plugin}_logging.cpp)
+    file(CONFIGURE OUTPUT ${_component}
+        CONTENT "#include <Sonic/Logging/Log>\nSONIC_LOGGING_COMPONENT(\"org.sonicde.frameworks.imageformats.${_format}\")\n")
+
     qt_add_plugin(${plugin} PLUGIN_TYPE imageformats)
-    target_sources(${plugin} PRIVATE ${KIF_ADD_PLUGIN_SOURCES})
+    target_sources(${plugin} PRIVATE ${KIF_ADD_PLUGIN_SOURCES} ${_component})
     set_target_properties(${plugin} PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/imageformats)
-    target_link_libraries(${plugin} PRIVATE Qt6::Gui)
+    target_link_libraries(${plugin} PRIVATE Qt6::Gui Sonic::Logging)
     if(KIMAGEFORMATS_EXPOSE_LIBVER)
         target_compile_definitions(${plugin} PRIVATE KIF_EXPOSE_LIBVER)
     endif()
@@ -38,7 +45,6 @@ kimageformats_add_plugin(kimg_ani SOURCES ani.cpp)
 ##################################
 
 kimageformats_add_plugin(kimg_apng SOURCES apng.cpp)
-target_link_libraries(kimg_apng PRIVATE Sonic::Logging)
 
 ##################################
 

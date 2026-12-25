@@ -13,7 +13,6 @@
 #include <QIODevice>
 #include <QImage>
 #include <QList>
-#include <QLoggingCategory>
 #include <QPainter>
 #include <QStack>
 #include <QtEndian>
@@ -40,8 +39,7 @@
 
 #include "gimp_p.h"
 
-Q_DECLARE_LOGGING_CATEGORY(XCFPLUGIN)
-Q_LOGGING_CATEGORY(XCFPLUGIN, "kf.imageformats.plugins.xcf", QtWarningMsg)
+#include <Sonic/Logging/Log>
 
 //#define DISABLE_TILE_PROFILE // default commented (comment to use the conversion as intended by Martin)
 #define DISABLE_IMAGE_PROFILE // default uncommented (comment to use the conversion as intended by Martin)
@@ -402,7 +400,7 @@ public:
                     } else if (bpc == 2 || bpc == 4) {
                         return QImage::Format_RGBX64;
                     } else {
-                        qCDebug(XCFPLUGIN) << "Layer has invalid bpc" << bpc << precision;
+                        sonicDebug() << "Layer has invalid bpc" << bpc << precision;
                         return QImage::Format_Invalid;
                     }
                 }
@@ -421,7 +419,7 @@ public:
                 } else if (bpc == 2 || bpc == 4) {
                     return QImage::Format_RGBA64;
                 } else {
-                    qCDebug(XCFPLUGIN) << "Layer has invalid bpc" << bpc;
+                    sonicDebug() << "Layer has invalid bpc" << bpc;
                     return QImage::Format_Invalid;
                 }
                 break;
@@ -462,7 +460,7 @@ public:
                     return QImage::Format_Indexed8;
                 }
             }
-            qCWarning(XCFPLUGIN) << "Unhandled layer mode" << XCFImageFormat::LayerModeType(type);
+            sonicWarning() << "Unhandled layer mode" << XCFImageFormat::LayerModeType(type);
             return QImage::Format_Invalid;
         }
     };
@@ -627,7 +625,7 @@ private:
             break;
 
         default:
-            qCDebug(XCFPLUGIN) << "Layer has invalid precision" << precision;
+            sonicDebug() << "Layer has invalid precision" << precision;
             return 0;
         }
     }
@@ -719,7 +717,7 @@ bool XCFImageFormat::modeAffectsSourceAlpha(const quint32 type)
         return false;
 
     default:
-        qCWarning(XCFPLUGIN) << "Unhandled layer mode" << XCFImageFormat::LayerModeType(type);
+        sonicWarning() << "Unhandled layer mode" << XCFImageFormat::LayerModeType(type);
         return false;
     }
 }
@@ -769,11 +767,11 @@ bool XCFImageFormat::readXCFHeader(QDataStream &xcf_io, XCFImage::Header *header
     QByteArray tag(14, '\0');
 
     if (xcf_io.readRawData(tag.data(), tag.size()) != tag.size()) {
-        qCDebug(XCFPLUGIN) << "XCF: read failure on header tag";
+        sonicDebug() << "XCF: read failure on header tag";
         return false;
     }
     if (!tag.startsWith("gimp xcf") || !tag.endsWith('\0')) {
-        qCDebug(XCFPLUGIN) << "XCF: read called on non-XCF file";
+        sonicDebug() << "XCF: read called on non-XCF file";
         return false;
     }
 
@@ -787,14 +785,14 @@ bool XCFImageFormat::readXCFHeader(QDataStream &xcf_io, XCFImage::Header *header
         bool ok;
         xcf_io.setVersion(tag.right(3).toInt(&ok));
         if (!ok) {
-            qCDebug(XCFPLUGIN) << "Failed to parse version" << tag;
+            sonicDebug() << "Failed to parse version" << tag;
             return false;
         }
     }
-    qCDebug(XCFPLUGIN) << "version" << xcf_io.version();
+    sonicDebug() << "version" << xcf_io.version();
 
     if (xcf_io.version() > 12) {
-        qCDebug(XCFPLUGIN) << "Unsupported version" << xcf_io.version();
+        sonicDebug() << "Unsupported version" << xcf_io.version();
         return false;
     }
 
@@ -803,7 +801,7 @@ bool XCFImageFormat::readXCFHeader(QDataStream &xcf_io, XCFImage::Header *header
     if (xcf_io.version() >= 4) {
         int precision;
         xcf_io >> precision;
-        qCDebug(XCFPLUGIN) << "Precision" << GimpPrecision(precision);
+        sonicDebug() << "Precision" << GimpPrecision(precision);
         if (xcf_io.version() < 7) {
             switch (precision) {
             case 0:
@@ -823,24 +821,24 @@ bool XCFImageFormat::readXCFHeader(QDataStream &xcf_io, XCFImage::Header *header
                 break;
             default:
                 if (precision < GIMP_PRECISION_U8_LINEAR) {
-                    qCWarning(XCFPLUGIN) << "Invalid precision read" << precision;
+                    sonicWarning() << "Invalid precision read" << precision;
                     return false;
                 } else {
-                    qCDebug(XCFPLUGIN) << "Unexpected precision" << precision << "in version" << xcf_io.version();
+                    sonicDebug() << "Unexpected precision" << precision << "in version" << xcf_io.version();
                 }
             }
         }
         header->precision = GimpPrecision(precision);
     }
-    qCDebug(XCFPLUGIN) << "tag:" << tag << " height: " << header->width << " width: " << header->height << " type: " << header->type;
+    sonicDebug() << "tag:" << tag << " height: " << header->width << " width: " << header->height << " type: " << header->type;
 
     if ((sizeof(void *) == 4 && qint64(header->width) * header->height > 16384 * 16384)) {
-        qCWarning(XCFPLUGIN) << "On 32-bits programs the maximum image size is limited to" << 16384 << "x" << 16384 << "px";
+        sonicWarning() << "On 32-bits programs the maximum image size is limited to" << 16384 << "x" << 16384 << "px";
         return false;
     }
 
     if (header->width > XCF_MAX_IMAGE_WIDTH || header->height > XCF_MAX_IMAGE_HEIGHT) {
-        qCWarning(XCFPLUGIN) << "The maximum image size is limited to" << XCF_MAX_IMAGE_WIDTH << "x" << XCF_MAX_IMAGE_HEIGHT << "px";
+        sonicWarning() << "The maximum image size is limited to" << XCF_MAX_IMAGE_WIDTH << "x" << XCF_MAX_IMAGE_HEIGHT << "px";
         return false;
     }
 
@@ -876,7 +874,7 @@ bool XCFImageFormat::readXCF(QIODevice *device, QImage *outImage)
         }
 
         if (layer_offset < 0) {
-            qCDebug(XCFPLUGIN) << "XCF: negative layer offset";
+            sonicDebug() << "XCF: negative layer offset";
             return false;
         }
 
@@ -886,10 +884,10 @@ bool XCFImageFormat::readXCF(QIODevice *device, QImage *outImage)
     xcf_image.num_layers = layer_offsets.size();
 
     if (layer_offsets.size() == 0) {
-        qCDebug(XCFPLUGIN) << "XCF: no layers!";
+        sonicDebug() << "XCF: no layers!";
         return false;
     }
-    qCDebug(XCFPLUGIN) << xcf_image.num_layers << "layers";
+    sonicDebug() << xcf_image.num_layers << "layers";
 
     // Load each layer and add it to the image
     while (!layer_offsets.isEmpty()) {
@@ -905,7 +903,7 @@ bool XCFImageFormat::readXCF(QIODevice *device, QImage *outImage)
     }
 
     if (!xcf_image.initialized) {
-        qCDebug(XCFPLUGIN) << "XCF: no visible layers!";
+        sonicDebug() << "XCF: no visible layers!";
         return false;
     }
 
@@ -931,7 +929,7 @@ bool XCFImageFormat::loadImageProperties(QDataStream &xcf_io, XCFImage &xcf_imag
         quint32 rawType;
 
         if (!loadProperty(xcf_io, type, bytes, rawType)) {
-            qCDebug(XCFPLUGIN) << "XCF: error loading global image properties";
+            sonicDebug() << "XCF: error loading global image properties";
             return false;
         }
 
@@ -1003,8 +1001,8 @@ bool XCFImageFormat::loadImageProperties(QDataStream &xcf_io, XCFImage &xcf_imag
             break;
 
         default:
-            qCDebug(XCFPLUGIN) << "XCF: unimplemented image property" << type << "(" << rawType << ")"
-                               << ", size " << bytes.size();
+            sonicDebug() << "XCF: unimplemented image property" << type << "(" << rawType << ")"
+                         << ", size " << bytes.size();
             break;
         }
     }
@@ -1076,7 +1074,7 @@ bool XCFImageFormat::loadProperty(QDataStream &xcf_io, PropType &type, QByteArra
             delete[] unit_strings;
 
             if (xcf_io.device()->atEnd()) {
-                qCDebug(XCFPLUGIN) << "XCF: read failure on property " << type;
+                sonicDebug() << "XCF: read failure on property " << type;
                 return false;
             }
         }
@@ -1086,13 +1084,13 @@ bool XCFImageFormat::loadProperty(QDataStream &xcf_io, PropType &type, QByteArra
         xcf_io >> size;
         if (size > 256000 * 4) {
             // NOTE: I didn't find any reference to maximum property dimensions in the specs, so I assume it's just a sanity check.
-            qCDebug(XCFPLUGIN) << "XCF: loadProperty skips" << type << "due to size being too large";
+            sonicDebug() << "XCF: loadProperty skips" << type << "due to size being too large";
             return false;
         }
         data = new char[size];
         const quint32 dataRead = xcf_io.readRawData(data, size);
         if (dataRead < size) {
-            qCDebug(XCFPLUGIN) << "XCF: loadProperty read less data than expected" << size << dataRead;
+            sonicDebug() << "XCF: loadProperty read less data than expected" << size << dataRead;
             memset(&data[dataRead], 0, size - dataRead);
         }
     }
@@ -1128,9 +1126,9 @@ bool XCFImageFormat::loadLayer(QDataStream &xcf_io, XCFImage &xcf_image)
         return false;
     }
 
-    qCDebug(XCFPLUGIN) << "layer: \"" << layer.name << "\", size: " << layer.width << " x " << layer.height << ", type: " << layer.type
-                       << ", mode: " << layer.mode << ", opacity: " << layer.opacity << ", visible: " << layer.visible << ", offset: " << layer.x_offset << ", "
-                       << layer.y_offset << ", compression" << layer.compression;
+    sonicDebug() << "layer: \"" << layer.name << "\", size: " << layer.width << " x " << layer.height << ", type: " << layer.type
+                 << ", mode: " << layer.mode << ", opacity: " << layer.opacity << ", visible: " << layer.visible << ", offset: " << layer.x_offset << ", "
+                 << layer.y_offset << ", compression" << layer.compression;
 
     // Skip reading the rest of it if it is not visible. Typically, when
     // you export an image from the The GIMP it flattens (or merges) only
@@ -1146,12 +1144,12 @@ bool XCFImageFormat::loadLayer(QDataStream &xcf_io, XCFImage &xcf_image)
     layer.mask_offset = readOffsetPtr(xcf_io);
 
     if (layer.hierarchy_offset < 0) {
-        qCDebug(XCFPLUGIN) << "XCF: negative layer hierarchy_offset";
+        sonicDebug() << "XCF: negative layer hierarchy_offset";
         return false;
     }
 
     if (layer.mask_offset < 0) {
-        qCDebug(XCFPLUGIN) << "XCF: negative layer mask_offset";
+        sonicDebug() << "XCF: negative layer mask_offset";
         return false;
     }
 
@@ -1207,7 +1205,7 @@ bool XCFImageFormat::loadLayer(QDataStream &xcf_io, XCFImage &xcf_image)
         const QColorSpace colorspaceBefore = xcf_image.image.colorSpace();
         mergeLayerIntoImage(xcf_image);
         if (xcf_image.image.colorSpace() != colorspaceBefore) {
-            qCDebug(XCFPLUGIN) << "Converting color space back to" << colorspaceBefore << "after layer composition";
+            sonicDebug() << "Converting color space back to" << colorspaceBefore << "after layer composition";
             xcf_image.image.convertToColorSpace(colorspaceBefore);
         }
     }
@@ -1230,7 +1228,7 @@ bool XCFImageFormat::loadLayerProperties(QDataStream &xcf_io, Layer &layer)
         quint32 rawType;
 
         if (!loadProperty(xcf_io, type, bytes, rawType)) {
-            qCDebug(XCFPLUGIN) << "XCF: error loading layer properties";
+            sonicDebug() << "XCF: error loading layer properties";
             return false;
         }
 
@@ -1255,7 +1253,7 @@ bool XCFImageFormat::loadLayerProperties(QDataStream &xcf_io, Layer &layer)
             if (bytes.size() == 4) {
                 layer.opacityFloat = qFromBigEndian(*reinterpret_cast<float *>(bytes.data()));
             } else {
-                qCDebug(XCFPLUGIN) << "XCF: Invalid data size for float:" << bytes.size();
+                sonicDebug() << "XCF: Invalid data size for float:" << bytes.size();
             }
             break;
 
@@ -1290,7 +1288,7 @@ bool XCFImageFormat::loadLayerProperties(QDataStream &xcf_io, Layer &layer)
         case PROP_MODE:
             property >> layer.mode;
             if (layer.mode >= GIMP_LAYER_MODE_COUNT) {
-                qCDebug(XCFPLUGIN) << "Found layer with unsupported mode" << LayerModeType(layer.mode) << "Defaulting to mode 0";
+                sonicDebug() << "Found layer with unsupported mode" << LayerModeType(layer.mode) << "Defaulting to mode 0";
                 layer.mode = GIMP_LAYER_MODE_NORMAL_LEGACY;
             }
             break;
@@ -1331,8 +1329,8 @@ bool XCFImageFormat::loadLayerProperties(QDataStream &xcf_io, Layer &layer)
             break;
 
         default:
-            qCDebug(XCFPLUGIN) << "XCF: unimplemented layer property " << type << "(" << rawType << ")"
-                               << ", size " << bytes.size();
+            sonicDebug() << "XCF: unimplemented layer property " << type << "(" << rawType << ")"
+                         << ", size " << bytes.size();
             break;
         }
     }
@@ -1350,9 +1348,9 @@ bool XCFImageFormat::composeTiles(XCFImage &xcf_image)
     layer.nrows = (layer.height + TILE_HEIGHT - 1) / TILE_HEIGHT;
     layer.ncols = (layer.width + TILE_WIDTH - 1) / TILE_WIDTH;
 
-    qCDebug(XCFPLUGIN) << "IMAGE: height=" << xcf_image.header.height << ", width=" << xcf_image.header.width;
-    qCDebug(XCFPLUGIN) << "LAYER: height=" << layer.height << ", width=" << layer.width;
-    qCDebug(XCFPLUGIN) << "LAYER: rows=" << layer.nrows << ", columns=" << layer.ncols;
+    sonicDebug() << "IMAGE: height=" << xcf_image.header.height << ", width=" << xcf_image.header.width;
+    sonicDebug() << "LAYER: height=" << layer.height << ", width=" << layer.width;
+    sonicDebug() << "LAYER: rows=" << layer.nrows << ", columns=" << layer.ncols;
 
     // NOTE: starting from GIMP 2.10, images can be very large. The 32K limit for width and height is obsolete
     //       and it was changed to 300000 (the same as Photoshop Big image). This plugin was able to open an RGB
@@ -1360,11 +1358,11 @@ bool XCFImageFormat::composeTiles(XCFImage &xcf_image)
     // SANITY CHECK: Catch corrupted XCF image file where the width or height
     //               of a tile is reported are bogus. See Bug# 234030.
     if ((sizeof(void *) == 4 && qint64(layer.width) * layer.height > 16384 * 16384)) {
-        qCWarning(XCFPLUGIN) << "On 32-bits programs the maximum layer size is limited to" << 16384 << "x" << 16384 << "px";
+        sonicWarning() << "On 32-bits programs the maximum layer size is limited to" << 16384 << "x" << 16384 << "px";
         return false;
     }
     if (layer.width > XCF_MAX_IMAGE_WIDTH || layer.height > XCF_MAX_IMAGE_HEIGHT) {
-        qCWarning(XCFPLUGIN) << "The maximum layer size is limited to" << XCF_MAX_IMAGE_WIDTH << "x" << XCF_MAX_IMAGE_HEIGHT << "px";
+        sonicWarning() << "The maximum layer size is limited to" << XCF_MAX_IMAGE_WIDTH << "x" << XCF_MAX_IMAGE_HEIGHT << "px";
         return false;
     }
 
@@ -1373,7 +1371,7 @@ bool XCFImageFormat::composeTiles(XCFImage &xcf_image)
     // SANITY CHECK: Avoid to load XCF with a layer grater than 10 times the final image
     if (qint64(layer.width) * layer.height / 10 > qint64(xcf_image.header.width) * xcf_image.header.height) {
         if (qint64(layer.width) * layer.height > 16384 * 16384) { // large layers only
-            qCWarning(XCFPLUGIN) << "Heuristic sanity check: the image may be corrupted!";
+            sonicWarning() << "Heuristic sanity check: the image may be corrupted!";
             return false;
         }
     }
@@ -1383,7 +1381,7 @@ bool XCFImageFormat::composeTiles(XCFImage &xcf_image)
     // NOTE: on Windows to open a 10GiB image the plugin uses 28GiB of RAM
     const qint64 channels = 1 + (layer.type == RGB_GIMAGE ? 2 : 0) + (layer.type == RGBA_GIMAGE ? 3 : 0);
     if (!checkImageSize(layer.width, layer.height, channels * 2)) {
-        qCDebug(XCFPLUGIN) << "Rejecting image as it exceeds the current allocation limit.";
+        sonicDebug() << "Rejecting image as it exceeds the current allocation limit.";
         return false;
     }
 
@@ -1487,7 +1485,7 @@ bool XCFImageFormat::composeTiles(XCFImage &xcf_image)
                 setGrayPalette(layer.alpha_tiles[j][i]);
             }
             if (layer.type != GRAYA_GIMAGE && layer.image_tiles[j][i].format() != format) {
-                qCWarning(XCFPLUGIN) << "Selected wrong tile format" << layer.image_tiles[j][i].format() << "expected" << format;
+                sonicWarning() << "Selected wrong tile format" << layer.image_tiles[j][i].format() << "expected" << format;
                 return false;
             }
 
@@ -1866,7 +1864,7 @@ bool XCFImageFormat::assignImageBytes(Layer &layer, uint i, uint j, const GimpPr
         }
         break;
     default:
-        qCWarning(XCFPLUGIN) << "Unhandled image format" << image.format() << "and/or layer type" << layer.type;
+        sonicWarning() << "Unhandled image format" << image.format() << "and/or layer type" << layer.type;
         return false;
     }
 
@@ -1890,10 +1888,10 @@ bool XCFImageFormat::loadHierarchy(QDataStream &xcf_io, Layer &layer, const Gimp
     xcf_io >> width >> height >> bpp;
     const qint64 offset = readOffsetPtr(xcf_io);
 
-    qCDebug(XCFPLUGIN) << "width" << width << "height" << height << "bpp" << bpp << "offset" << offset;
+    sonicDebug() << "width" << width << "height" << height << "bpp" << bpp << "offset" << offset;
 
     if (offset < 0) {
-        qCDebug(XCFPLUGIN) << "XCF: negative hierarchy offset";
+        sonicDebug() << "XCF: negative hierarchy offset";
         return false;
     }
 
@@ -1903,7 +1901,7 @@ bool XCFImageFormat::loadHierarchy(QDataStream &xcf_io, Layer &layer, const Gimp
     switch (layer.type) {
     case RGB_GIMAGE:
         if (bpp != 3 * bytesPerChannel(precision)) {
-            qCDebug(XCFPLUGIN) << "Found layer of type RGB but with bpp != 3" << bpp;
+            sonicDebug() << "Found layer of type RGB but with bpp != 3" << bpp;
 
             if (!isMask) {
                 return false;
@@ -1912,7 +1910,7 @@ bool XCFImageFormat::loadHierarchy(QDataStream &xcf_io, Layer &layer, const Gimp
         break;
     case RGBA_GIMAGE:
         if (bpp != 4 * bytesPerChannel(precision)) {
-            qCDebug(XCFPLUGIN) << "Found layer of type RGBA but with bpp != 4, got" << bpp << "bpp";
+            sonicDebug() << "Found layer of type RGBA but with bpp != 4, got" << bpp << "bpp";
 
             if (!isMask) {
                 return false;
@@ -1921,13 +1919,13 @@ bool XCFImageFormat::loadHierarchy(QDataStream &xcf_io, Layer &layer, const Gimp
         break;
     case GRAY_GIMAGE:
         if (bpp != 1 * bytesPerChannel(precision)) {
-            qCDebug(XCFPLUGIN) << "Found layer of type Gray but with bpp != 1" << bpp;
+            sonicDebug() << "Found layer of type Gray but with bpp != 1" << bpp;
             return false;
         }
         break;
     case GRAYA_GIMAGE:
         if (bpp != 2 * bytesPerChannel(precision)) {
-            qCDebug(XCFPLUGIN) << "Found layer of type Gray+Alpha but with bpp != 2" << bpp;
+            sonicDebug() << "Found layer of type Gray+Alpha but with bpp != 2" << bpp;
 
             if (!isMask) {
                 return false;
@@ -1936,13 +1934,13 @@ bool XCFImageFormat::loadHierarchy(QDataStream &xcf_io, Layer &layer, const Gimp
         break;
     case INDEXED_GIMAGE:
         if (bpp != 1 * bytesPerChannel(precision)) {
-            qCDebug(XCFPLUGIN) << "Found layer of type Indexed but with bpp != 1" << bpp;
+            sonicDebug() << "Found layer of type Indexed but with bpp != 1" << bpp;
             return false;
         }
         break;
     case INDEXEDA_GIMAGE:
         if (bpp != 2 * bytesPerChannel(precision)) {
-            qCDebug(XCFPLUGIN) << "Found layer of type Indexed+Alpha but with bpp != 2" << bpp;
+            sonicDebug() << "Found layer of type Indexed+Alpha but with bpp != 2" << bpp;
 
             if (!isMask) {
                 return false;
@@ -1952,7 +1950,7 @@ bool XCFImageFormat::loadHierarchy(QDataStream &xcf_io, Layer &layer, const Gimp
     }
 
     if (bpp > 4 * bytesPerChannel(precision)) {
-        qCDebug(XCFPLUGIN) << "bpp is" << bpp << "We don't support layers with bpp > 4";
+        sonicDebug() << "bpp is" << bpp << "We don't support layers with bpp > 4";
         return false;
     }
 
@@ -1965,7 +1963,7 @@ bool XCFImageFormat::loadHierarchy(QDataStream &xcf_io, Layer &layer, const Gimp
         xcf_io >> junk;
 
         if (xcf_io.device()->atEnd()) {
-            qCDebug(XCFPLUGIN) << "XCF: read failure on layer " << layer.name << " level offsets";
+            sonicDebug() << "XCF: read failure on layer " << layer.name << " level offsets";
             return false;
         }
     } while (junk != 0);
@@ -2006,7 +2004,7 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
 {
     auto bpc = bytesPerChannel(precision);
     if ((bpc == 0) || (bpp % bpc)) {
-        qCDebug(XCFPLUGIN) << "XCF: the stream seems corrupted";
+        sonicDebug() << "XCF: the stream seems corrupted";
         return false;
     }
 
@@ -2017,7 +2015,7 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
     qint64 offset = readOffsetPtr(xcf_io);
 
     if (offset < 0) {
-        qCDebug(XCFPLUGIN) << "XCF: negative level offset";
+        sonicDebug() << "XCF: negative level offset";
         return false;
     }
 
@@ -2067,7 +2065,7 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
     for (uint j = 0; j < layer.nrows; j++) {
         for (uint i = 0; i < layer.ncols; i++) {
             if (offset == 0) {
-                qCDebug(XCFPLUGIN) << "XCF: incorrect number of tiles in layer " << layer.name;
+                sonicDebug() << "XCF: incorrect number of tiles in layer " << layer.name;
                 return false;
             }
 
@@ -2075,7 +2073,7 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
             qint64 offset2 = readOffsetPtr(xcf_io);
 
             if (offset2 < 0) {
-                qCDebug(XCFPLUGIN) << "XCF: negative level offset";
+                sonicDebug() << "XCF: negative level offset";
                 return false;
             }
 
@@ -2092,17 +2090,17 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
             switch (layer.compression) {
             case COMPRESS_NONE: {
                 if (xcf_io.version() > 11 || size_t(bpp) > sizeof(QRgba64)) {
-                    qCDebug(XCFPLUGIN) << "Component reading not supported yet";
+                    sonicDebug() << "Component reading not supported yet";
                     return false;
                 }
                 const int data_size = bpp * TILE_WIDTH * TILE_HEIGHT;
                 if (data_size > int(blockSize)) {
-                    qCDebug(XCFPLUGIN) << "Tile data too big, we can only fit" << sizeof(layer.tile) << "but need" << data_size;
+                    sonicDebug() << "Tile data too big, we can only fit" << sizeof(layer.tile) << "but need" << data_size;
                     return false;
                 }
                 int dataRead = xcf_io.readRawData(reinterpret_cast<char *>(layer.tile), data_size);
                 if (dataRead < data_size) {
-                    qCDebug(XCFPLUGIN) << "short read, expected" << data_size << "got" << dataRead;
+                    sonicDebug() << "short read, expected" << data_size << "got" << dataRead;
                     return false;
                 }
                 bytesParsed = dataRead;
@@ -2113,33 +2111,33 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
                 const uint data_size = size * bpp;
                 if (needConvert) {
                     if (data_size >= unsigned(buffer.size())) {
-                        qCDebug(XCFPLUGIN) << "Tile data too big, we can only fit" << buffer.size() << "but need" << data_size;
+                        sonicDebug() << "Tile data too big, we can only fit" << buffer.size() << "but need" << data_size;
                         return false;
                     }
                 } else {
                     if (data_size > sizeof(layer.tile)) {
-                        qCDebug(XCFPLUGIN) << "Tile data too big, we can only fit" << sizeof(layer.tile) << "but need" << data_size;
+                        sonicDebug() << "Tile data too big, we can only fit" << sizeof(layer.tile) << "but need" << data_size;
                         return false;
                     }
                     if (blockSize > sizeof(layer.tile)) {
-                        qCWarning(XCFPLUGIN) << "Too small tiles" << sizeof(layer.tile) << "this image requires" << blockSize << sizeof(QRgba64) << bpp;
+                        sonicWarning() << "Too small tiles" << sizeof(layer.tile) << "this image requires" << blockSize << sizeof(QRgba64) << bpp;
                         return false;
                     }
                 }
                 if (!loadTileRLE(xcf_io, needConvert ? buffer.data() : layer.tile, size, offset2 - offset, bpp, &bytesParsed)) {
-                    qCDebug(XCFPLUGIN) << "Failed to read RLE";
+                    sonicDebug() << "Failed to read RLE";
                     return false;
                 }
                 break;
             }
             default:
-                qCDebug(XCFPLUGIN) << "Unhandled compression" << layer.compression;
+                sonicDebug() << "Unhandled compression" << layer.compression;
                 return false;
             }
 
             if (needConvert) {
                 if (bytesParsed > buffer.size()) {
-                    qCDebug(XCFPLUGIN) << "Invalid number of bytes parsed" << bytesParsed << buffer.size();
+                    sonicDebug() << "Invalid number of bytes parsed" << bytesParsed << buffer.size();
                     return false;
                 }
 
@@ -2181,7 +2179,7 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
                 }
 #endif
                 default:
-                    qCWarning(XCFPLUGIN) << "Unsupported precision" << precision;
+                    sonicWarning() << "Unsupported precision" << precision;
                     return false;
                 }
             }
@@ -2199,7 +2197,7 @@ bool XCFImageFormat::loadLevel(QDataStream &xcf_io, Layer &layer, qint32 bpp, co
             offset = readOffsetPtr(xcf_io);
 
             if (offset < 0) {
-                qCDebug(XCFPLUGIN) << "XCF: negative level offset";
+                sonicDebug() << "XCF: negative level offset";
                 return false;
             }
         }
@@ -2231,7 +2229,7 @@ bool XCFImageFormat::loadMask(QDataStream &xcf_io, Layer &layer, const GimpPreci
     const qint64 hierarchy_offset = readOffsetPtr(xcf_io);
 
     if (hierarchy_offset < 0) {
-        qCDebug(XCFPLUGIN) << "XCF: negative mask hierarchy_offset";
+        sonicDebug() << "XCF: negative mask hierarchy_offset";
         return false;
     }
 
@@ -2295,12 +2293,12 @@ bool XCFImageFormat::loadTileRLE(QDataStream &xcf_io, uchar *tile, int image_siz
         step = sizeof(QRgb) * 4;
         break;
     default:
-        qCDebug(XCFPLUGIN) << "XCF: unhandled bit depth" << bpp;
+        sonicDebug() << "XCF: unhandled bit depth" << bpp;
         return false;
     }
 
     if (data_length < 0 || data_length > int(TILE_WIDTH * TILE_HEIGHT * step * 1.5)) {
-        qCDebug(XCFPLUGIN) << "XCF: invalid tile data length" << data_length;
+        sonicDebug() << "XCF: invalid tile data length" << data_length;
         return false;
     }
 
@@ -2309,7 +2307,7 @@ bool XCFImageFormat::loadTileRLE(QDataStream &xcf_io, uchar *tile, int image_siz
     const int dataRead = xcf_io.readRawData((char *)xcfdata, data_length);
     if (dataRead <= 0) {
         delete[] xcfodata;
-        qCDebug(XCFPLUGIN) << "XCF: read failure on tile" << dataRead;
+        sonicDebug() << "XCF: read failure on tile" << dataRead;
         return false;
     }
 
@@ -2319,7 +2317,7 @@ bool XCFImageFormat::loadTileRLE(QDataStream &xcf_io, uchar *tile, int image_siz
 
     if (!xcf_io.device()->isOpen()) {
         delete[] xcfodata;
-        qCDebug(XCFPLUGIN) << "XCF: read failure on tile";
+        sonicDebug() << "XCF: read failure on tile";
         return false;
     }
 
@@ -2387,8 +2385,8 @@ bool XCFImageFormat::loadTileRLE(QDataStream &xcf_io, uchar *tile, int image_siz
 
                 qintptr totalLength = qintptr(data - tile) + length * step;
                 if (totalLength >= image_size * step * 1.5) {
-                    qCDebug(XCFPLUGIN) << "Ran out of space when trying to unpack image, over:" << totalLength - image_size << totalLength << image_size
-                                       << length;
+                    sonicDebug() << "Ran out of space when trying to unpack image, over:" << totalLength - image_size << totalLength << image_size
+                                 << length;
                     goto bogus_rle;
                 }
 
@@ -2408,7 +2406,7 @@ bool XCFImageFormat::loadTileRLE(QDataStream &xcf_io, uchar *tile, int image_siz
 
 bogus_rle:
 
-    qCDebug(XCFPLUGIN) << "The run length encoding could not be decoded properly";
+    sonicDebug() << "The run length encoding could not be decoded properly";
     delete[] xcfodata;
     return false;
 }
@@ -2428,7 +2426,7 @@ bool XCFImageFormat::loadChannelProperties(QDataStream &xcf_io, Layer &layer)
         quint32 rawType;
 
         if (!loadProperty(xcf_io, type, bytes, rawType)) {
-            qCDebug(XCFPLUGIN) << "XCF: error loading channel properties";
+            sonicDebug() << "XCF: error loading channel properties";
             return false;
         }
 
@@ -2449,7 +2447,7 @@ bool XCFImageFormat::loadChannelProperties(QDataStream &xcf_io, Layer &layer)
             if (bytes.size() == 4) {
                 layer.mask_channel.opacityFloat = qFromBigEndian(*reinterpret_cast<float *>(bytes.data()));
             } else {
-                qCDebug(XCFPLUGIN) << "XCF: Invalid data size for float:" << bytes.size();
+                sonicDebug() << "XCF: Invalid data size for float:" << bytes.size();
             }
             break;
 
@@ -2487,8 +2485,8 @@ bool XCFImageFormat::loadChannelProperties(QDataStream &xcf_io, Layer &layer)
             break;
 
         default:
-            qCDebug(XCFPLUGIN) << "XCF: unimplemented channel property " << type << "(" << rawType << ")"
-                               << ", size " << bytes.size();
+            sonicDebug() << "XCF: unimplemented channel property " << type << "(" << rawType << ")"
+                         << ", size " << bytes.size();
             break;
         }
     }
@@ -2504,7 +2502,7 @@ bool XCFImageFormat::assignMaskBytes(Layer &layer, uint i, uint j, const GimpPre
 {
     QImage &image = layer.mask_tiles[j][i];
     if (image.depth() != 8) {
-        qCWarning(XCFPLUGIN) << "invalid bytes per pixel, we only do 8 bit masks" << image.depth();
+        sonicWarning() << "invalid bytes per pixel, we only do 8 bit masks" << image.depth();
         return false;
     }
 
@@ -2708,7 +2706,7 @@ bool XCFImageFormat::initializeImage(XCFImage &xcf_image)
         break;
     }
     if (image.format() != xcf_image.qimageFormat()) {
-        qCWarning(XCFPLUGIN) << "Selected wrong format:" << image.format() << "expected" << layer.qimageFormat(xcf_image.header.precision);
+        sonicWarning() << "Selected wrong format:" << image.format() << "expected" << layer.qimageFormat(xcf_image.header.precision);
         return false;
     }
 
@@ -3060,25 +3058,25 @@ void XCFImageFormat::mergeLayerIntoImage(XCFImage &xcf_image)
     }
 
     if (layer.blendSpace == XCFImageFormat::AutoColorSpace) {
-        qCDebug(XCFPLUGIN) << "Auto blend space, defaulting to RgbLinearSpace (same as Gimp when writing this)";
+        sonicDebug() << "Auto blend space, defaulting to RgbLinearSpace (same as Gimp when writing this)";
         layer.blendSpace = XCFImageFormat::RgbLinearSpace;
     }
 
     if (layer.blendSpace != XCFImageFormat::RgbLinearSpace) {
-        qCDebug(XCFPLUGIN) << "Unimplemented blend color space" << layer.blendSpace;
+        sonicDebug() << "Unimplemented blend color space" << layer.blendSpace;
     }
-    qCDebug(XCFPLUGIN) << "Blend color space" << layer.blendSpace;
+    sonicDebug() << "Blend color space" << layer.blendSpace;
 
     if (layer.compositeSpace == XCFImageFormat::AutoColorSpace) {
-        qCDebug(XCFPLUGIN) << "Auto composite space, defaulting to RgbLinearSpace (same as Gimp when writing this)";
+        sonicDebug() << "Auto composite space, defaulting to RgbLinearSpace (same as Gimp when writing this)";
         layer.compositeSpace = XCFImageFormat::RgbLinearSpace;
     }
 
     if (layer.compositeSpace != XCFImageFormat::RgbLinearSpace) {
-        qCDebug(XCFPLUGIN) << "Unimplemented composite color space" << layer.compositeSpace;
+        sonicDebug() << "Unimplemented composite color space" << layer.compositeSpace;
     }
     if (layer.compositeMode != XCFImageFormat::CompositeUnion) {
-        qCDebug(XCFPLUGIN) << "Unhandled composite mode" << layer.compositeMode;
+        sonicDebug() << "Unhandled composite mode" << layer.compositeMode;
     }
 
     switch (layer.type) {
@@ -3207,7 +3205,7 @@ void XCFImageFormat::mergeLayerIntoImage(XCFImage &xcf_image)
         case GIMP_LAYER_MODE_HSL_COLOR_LEGACY:
         case GIMP_LAYER_MODE_HSV_VALUE_LEGACY:
         case GIMP_LAYER_MODE_DIVIDE_LEGACY:
-            qCDebug(XCFPLUGIN) << "No QPainter equivalent to" << layer.mode;
+            sonicDebug() << "No QPainter equivalent to" << layer.mode;
             break;
 
             // Special
@@ -3220,7 +3218,7 @@ void XCFImageFormat::mergeLayerIntoImage(XCFImage &xcf_image)
             QPainter painter(&image);
             painter.setOpacity(layer.opacity / 255.0);
             painter.setCompositionMode(QPainter::CompositionMode(painterMode));
-            qCDebug(XCFPLUGIN) << "Using QPainter for mode" << layer.mode;
+            sonicDebug() << "Using QPainter for mode" << layer.mode;
 
             for (uint j = 0; j < layer.nrows; j++) {
                 qint32 y = qint32(j * TILE_HEIGHT);
@@ -3241,11 +3239,11 @@ void XCFImageFormat::mergeLayerIntoImage(XCFImage &xcf_image)
 
 #ifndef DISABLE_IMAGE_PROFILE_CONV // The final profile should be the one in the Parasite
     if (layer.compositeSpace == XCFImageFormat::RgbPerceptualSpace && image.colorSpace() != QColorSpace::SRgb) {
-        qCDebug(XCFPLUGIN) << "Converting to composite color space" << layer.compositeSpace;
+        sonicDebug() << "Converting to composite color space" << layer.compositeSpace;
         image.convertToColorSpace(QColorSpace::SRgb);
     }
     if (layer.compositeSpace == XCFImageFormat::RgbLinearSpace && image.colorSpace() != QColorSpace::SRgbLinear) {
-        qCDebug(XCFPLUGIN) << "Converting to composite color space" << layer.compositeSpace;
+        sonicDebug() << "Converting to composite color space" << layer.compositeSpace;
         image.convertToColorSpace(QColorSpace::SRgbLinear);
     }
 #endif
@@ -3658,7 +3656,7 @@ bool XCFImageFormat::mergeRGBToRGB(const Layer &layer, uint i, uint j, int k, in
         src_b = qBound(0.f, C[2] * 255.f, 255.f);
     } break;
     default:
-        qCWarning(XCFPLUGIN) << "Unhandled mode" << layer.mode;
+        sonicWarning() << "Unhandled mode" << layer.mode;
         return false;
     }
 
@@ -3823,7 +3821,7 @@ bool XCFImageFormat::mergeGrayAToGray(const Layer &layer, uint i, uint j, int k,
         src = (uchar)tmp;
     } break;
     default:
-        qCWarning(XCFPLUGIN) << "Unhandled mode" << layer.mode;
+        sonicWarning() << "Unhandled mode" << layer.mode;
         return false;
     }
 
@@ -4002,7 +4000,7 @@ bool XCFImageFormat::mergeGrayAToRGB(const Layer &layer, uint i, uint j, int k, 
         src_a = qMin(src_a, dst_a);
     } break;
     default:
-        qCWarning(XCFPLUGIN) << "Unhandled mode" << layer.mode;
+        sonicWarning() << "Unhandled mode" << layer.mode;
         return false;
     }
 
@@ -4251,7 +4249,7 @@ QVariant XCFHandler::option(ImageOption option) const
 bool XCFHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCDebug(XCFPLUGIN) << "XCFHandler::canRead() called with no device";
+        sonicDebug() << "XCFHandler::canRead() called with no device";
         return false;
     }
     if (device->isSequential()) {
@@ -4293,7 +4291,7 @@ bool XCFHandler::canRead(QIODevice *device)
     case XCFImageFormat::GIMP_PRECISION_DOUBLE_NON_LINEAR:
     case XCFImageFormat::GIMP_PRECISION_DOUBLE_PERCEPTUAL:
     default:
-        qCDebug(XCFPLUGIN) << "unsupported precision" << header.precision;
+        sonicDebug() << "unsupported precision" << header.precision;
         return false;
     }
 

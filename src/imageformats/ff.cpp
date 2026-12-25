@@ -13,16 +13,8 @@
 #include <QColorSpace>
 #include <QIODevice>
 #include <QImage>
-#include <QLoggingCategory>
 #include <QtEndian>
-
-Q_DECLARE_LOGGING_CATEGORY(LOG_FFPLUGIN)
-
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_FFPLUGIN, "kf.imageformats.plugins.ff", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_FFPLUGIN, "kf.imageformats.plugins.ff", QtWarningMsg)
-#endif
+#include <Sonic/Logging/Log>
 
 /* *** FF_MAX_IMAGE_WIDTH and FF_MAX_IMAGE_HEIGHT ***
  * The maximum size in pixel allowed by the plugin.
@@ -140,7 +132,7 @@ bool FFHandler::canRead() const
 bool FFHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_FFPLUGIN) << "FFHandler::canRead() called with no device";
+        sonicWarning() << "FFHandler::canRead() called with no device";
         return false;
     }
 
@@ -157,13 +149,13 @@ bool FFHandler::read(QImage *image)
     auto&& header = d->m_header;
 
     if (!header.read(device())) {
-        qCWarning(LOG_FFPLUGIN) << "FFHandler::read() invalid header";
+        sonicWarning() << "FFHandler::read() invalid header";
         return false;
     }
 
     auto img = imageAlloc(header.size(), header.format());
     if (img.isNull()) {
-        qCWarning(LOG_FFPLUGIN) << "FFHandler::read() error while allocating the image";
+        sonicWarning() << "FFHandler::read() error while allocating the image";
         return false;
     }
 
@@ -173,7 +165,7 @@ bool FFHandler::read(QImage *image)
     for (auto y = 0, h = img.height(); y < h; ++y) {
         auto line = reinterpret_cast<char*>(img.scanLine(y));
         if (d->read(line, size) != size) {
-            qCWarning(LOG_FFPLUGIN) << "FFHandler::read() error while reading image scanline";
+            sonicWarning() << "FFHandler::read() error while reading image scanline";
             return false;
         }
         qFromBigEndian<quint16>(line, size / 2, line);

@@ -9,7 +9,7 @@
 #define KIMAGEFORMATS_RLE_P_H
 
 #include <QDataStream>
-#include <QDebug>
+#include <Sonic/Logging/Log>
 
 /**
  * The RLEVariant to use.
@@ -99,7 +99,7 @@ static inline bool decodeRLEData(RLEVariant variant, QDataStream &stream, Item *
                 Q_ASSERT(false);
             }
             if (length > remaining) {
-                qDebug() << "Row overrun:" << length << ">" << remaining;
+                sonicDebug() << "Row overrun:" << length << ">" << remaining;
                 return false;
             }
             auto datum = readData(stream);
@@ -122,7 +122,7 @@ static inline bool decodeRLEData(RLEVariant variant, QDataStream &stream, Item *
             // No repetitions
             unsigned length = count1 + 1u;
             if (length > remaining) {
-                qDebug() << "Row overrun:" << length << ">" << remaining;
+                sonicDebug() << "Row overrun:" << length << ">" << remaining;
                 return false;
             }
             for (unsigned i = offset; i < offset + length; ++i) {
@@ -144,7 +144,7 @@ static inline bool decodeRLEData(RLEVariant variant, QDataStream &stream, Item *
         }
     }
     if (stream.status() != QDataStream::Ok) {
-        qDebug() << "DataStream status was" << stream.status();
+        sonicDebug() << "DataStream status was" << stream.status();
     }
     return stream.status() == QDataStream::Ok;
 }

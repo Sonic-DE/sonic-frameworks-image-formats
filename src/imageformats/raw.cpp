@@ -12,9 +12,9 @@
 #include <QColorSpace>
 #include <QDateTime>
 #include <QImage>
-#include <QLoggingCategory>
 #include <QSet>
 #include <QTimeZone>
+#include <Sonic/Logging/Log>
 
 #if defined(Q_OS_WINDOWS) && !defined(NOMINMAX)
 #define NOMINMAX
@@ -52,11 +52,6 @@
 // #define EXCLUDE_LibRaw_QIODevice // Uncomment this code if you think that the problem is LibRaw_QIODevice (default commented)
 #endif
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_RAWPLUGIN, "kf.imageformats.plugins.raw", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_RAWPLUGIN, "kf.imageformats.plugins.raw", QtWarningMsg)
-#endif
 
 namespace // Private.
 {
@@ -763,11 +758,11 @@ bool LoadRAW(QImageIOHandler *handler, QImage &img)
     qint32 bytesPerPixel = 0;
     auto size = rawImageSize(rawProcessor.get(), &bytesPerPixel);
     if (size.width() >= RAW_MAX_IMAGE_WIDTH || size.height() >= RAW_MAX_IMAGE_HEIGHT) {
-        qCWarning(LOG_RAWPLUGIN) << "The maximum image size is limited to" << (RAW_MAX_IMAGE_WIDTH - 1) << "x" << (RAW_MAX_IMAGE_HEIGHT - 1) << "px";
+        sonicWarning() << "The maximum image size is limited to" << (RAW_MAX_IMAGE_WIDTH - 1) << "x" << (RAW_MAX_IMAGE_HEIGHT - 1) << "px";
         return false;
     }
     if (!checkImageSize(size, bytesPerPixel)) {
-        qCWarning(LOG_RAWPLUGIN) << "Rejecting image as it exceeds the current allocation limit.";
+        sonicWarning() << "Rejecting image as it exceeds the current allocation limit.";
         return false;
     }
 
@@ -1052,7 +1047,7 @@ int RAWHandler::currentImageNumber() const
 bool RAWHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_RAWPLUGIN) << "RAWHandler::canRead() called with no device";
+        sonicWarning() << "RAWHandler::canRead() called with no device";
         return false;
     }
     if (device->isSequential()) {

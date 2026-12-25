@@ -13,13 +13,7 @@
 #include <QColorSpace>
 #include <QDataStream>
 #include <QImage>
-#include <QLoggingCategory>
-
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_PCXPLUGIN, "kf.imageformats.plugins.pcx", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_PCXPLUGIN, "kf.imageformats.plugins.pcx", QtWarningMsg)
-#endif
+#include <Sonic/Logging/Log>
 
 #pragma pack(push, 1)
 class RGB
@@ -331,7 +325,7 @@ static bool readImage1(QImage &img, QDataStream &s, const PCXHEADER &header)
     img.setColorCount(2);
 
     if (img.isNull()) {
-        qCWarning(LOG_PCXPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
         return false;
     }
 
@@ -366,7 +360,7 @@ static bool readImage4(QImage &img, QDataStream &s, const PCXHEADER &header)
     img = imageAlloc(header.width(), header.height(), header.format());
     img.setColorCount(16);
     if (img.isNull()) {
-        qCWarning(LOG_PCXPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
         return false;
     }
 
@@ -391,7 +385,7 @@ static bool readImage4(QImage &img, QDataStream &s, const PCXHEADER &header)
 
         uchar *p = img.scanLine(y);
         if (!p) {
-            qCWarning(LOG_PCXPLUGIN) << "Failed to get scanline for" << y << "might be out of bounds";
+            sonicWarning() << "Failed to get scanline for" << y << "might be out of bounds";
         }
         for (int x = 0; x < header.width(); ++x) {
             p[x] = pixbuf[x];
@@ -414,7 +408,7 @@ static bool readImage2(QImage &img, QDataStream &s, const PCXHEADER &header)
     img.setColorCount(4);
 
     if (img.isNull()) {
-        qCWarning(LOG_PCXPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
         return false;
     }
 
@@ -453,7 +447,7 @@ static bool readImage4v2(QImage &img, QDataStream &s, const PCXHEADER &header)
     img.setColorCount(16);
 
     if (img.isNull()) {
-        qCWarning(LOG_PCXPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
         return false;
     }
 
@@ -492,7 +486,7 @@ static bool readImage8(QImage &img, QDataStream &s, const PCXHEADER &header)
     img.setColorCount(256);
 
     if (img.isNull()) {
-        qCWarning(LOG_PCXPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
         return false;
     }
 
@@ -554,7 +548,7 @@ static bool readImage24(QImage &img, QDataStream &s, const PCXHEADER &header)
     img = imageAlloc(header.width(), header.height(), header.format());
 
     if (img.isNull()) {
-        qCWarning(LOG_PCXPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(header.width(), header.height());
         return false;
     }
 
@@ -981,7 +975,7 @@ QVariant PCXHandler::option(ImageOption option) const
 bool PCXHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_PCXPLUGIN) << "PCXHandler::canRead() called with no device";
+        sonicWarning() << "PCXHandler::canRead() called with no device";
         return false;
     }
 

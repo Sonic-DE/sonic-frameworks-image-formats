@@ -10,10 +10,7 @@
 
 #include <QIODevice>
 #include <QImage>
-#include <QLoggingCategory>
-
-Q_DECLARE_LOGGING_CATEGORY(LOG_PXRPLUGIN)
-Q_LOGGING_CATEGORY(LOG_PXRPLUGIN, "kf.imageformats.plugins.pxr", QtWarningMsg)
+#include <Sonic/Logging/Log>
 
 class PXRHeader
 {
@@ -164,7 +161,7 @@ bool PXRHandler::canRead() const
 bool PXRHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_PXRPLUGIN) << "PXRHandler::canRead() called with no device";
+        sonicWarning() << "PXRHandler::canRead() called with no device";
         return false;
     }
 
@@ -181,19 +178,19 @@ bool PXRHandler::read(QImage *image)
     auto&& header = d->m_header;
 
     if (!header.read(device())) {
-        qCWarning(LOG_PXRPLUGIN) << "PXRHandler::read() invalid header";
+        sonicWarning() << "PXRHandler::read() invalid header";
         return false;
     }
 
     auto img = imageAlloc(header.size(), header.format());
     if (img.isNull()) {
-        qCWarning(LOG_PXRPLUGIN) << "PXRHandler::read() error while allocating the image";
+        sonicWarning() << "PXRHandler::read() error while allocating the image";
         return false;
     }
 
     auto d = device();
     if (!header.jumpToImageData(d)) {
-        qCWarning(LOG_PXRPLUGIN) << "PXRHandler::read() error while seeking image data";
+        sonicWarning() << "PXRHandler::read() error while seeking image data";
         return false;
     }
 
@@ -201,7 +198,7 @@ bool PXRHandler::read(QImage *image)
     for (auto y = 0, h = img.height(); y < h; ++y) {
         auto line = reinterpret_cast<char*>(img.scanLine(y));
         if (d->read(line, size) != size) {
-            qCWarning(LOG_PXRPLUGIN) << "PXRHandler::read() error while reading image scanline";
+            sonicWarning() << "PXRHandler::read() error while reading image scanline";
             return false;
         }
     }

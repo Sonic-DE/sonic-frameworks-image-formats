@@ -15,18 +15,13 @@
 
 #include <QColorSpace>
 #include <QImageReader>
-#include <QLoggingCategory>
 #include <QPointF>
 #include <QSysInfo>
+#include <Sonic/Logging/Log>
 
 #include <cstring>
 #include <limits>
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_HEIFPLUGIN, "kf.imageformats.plugins.heif", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_HEIFPLUGIN, "kf.imageformats.plugins.heif", QtWarningMsg)
-#endif
 
 #ifndef HEIF_MAX_METADATA_SIZE
 /*!
@@ -219,12 +214,12 @@ bool HEIFHandler::read(QImage *outImage)
 bool HEIFHandler::write(const QImage &image)
 {
     if (image.format() == QImage::Format_Invalid || image.isNull()) {
-        qCWarning(LOG_HEIFPLUGIN) << "No image data to save";
+        sonicWarning() << "No image data to save";
         return false;
     }
 
     if (image.width() >= HEIF_MAX_IMAGE_WIDTH || image.height() >= HEIF_MAX_IMAGE_HEIGHT) {
-        qCWarning(LOG_HEIFPLUGIN) << "Image size invalid:" << image.width() << "x" << image.height();
+        sonicWarning() << "Image size invalid:" << image.width() << "x" << image.height();
         return false;
     }
 
@@ -305,7 +300,7 @@ bool HEIFHandler::write(const QImage &image)
 
     err = heif_image_create(tmpimage.width(), tmpimage.height(), heif_colorspace_RGB, chroma, &h_image);
     if (err.code) {
-        qCWarning(LOG_HEIFPLUGIN) << "heif_image_create error:" << err.message;
+        sonicWarning() << "heif_image_create error:" << err.message;
         heif_context_free(context);
         return false;
     }
@@ -384,7 +379,7 @@ bool HEIFHandler::write(const QImage &image)
         }
         break;
     default:
-        qCWarning(LOG_HEIFPLUGIN) << "Unsupported depth:" << save_depth;
+        sonicWarning() << "Unsupported depth:" << save_depth;
         heif_image_release(h_image);
         heif_context_free(context);
         return false;
@@ -394,7 +389,7 @@ bool HEIFHandler::write(const QImage &image)
     struct heif_encoder *encoder = nullptr;
     err = heif_context_get_encoder_for_format(context, encoder_codec, &encoder);
     if (err.code) {
-        qCWarning(LOG_HEIFPLUGIN) << "Unable to get an encoder instance:" << err.message;
+        sonicWarning() << "Unable to get an encoder instance:" << err.message;
         heif_image_release(h_image);
         heif_context_free(context);
         return false;
@@ -421,7 +416,7 @@ bool HEIFHandler::write(const QImage &image)
     encoder_options->save_alpha_channel = save_alpha;
 
     if ((tmpimage.width() % 2 == 1) || (tmpimage.height() % 2 == 1)) {
-        qCWarning(LOG_HEIFPLUGIN) << "Image has odd dimension!\nUse even-numbered dimension(s) for better compatibility with other HEIF implementations.";
+        sonicWarning() << "Image has odd dimension!\nUse even-numbered dimension(s) for better compatibility with other HEIF implementations.";
         if (save_alpha) {
             // This helps to save alpha channel when image has odd dimension
             encoder_options->macOS_compatibility_workaround = 0;
@@ -443,7 +438,7 @@ bool HEIFHandler::write(const QImage &image)
 
         err = heif_context_add_grid_image(context, tmpimage.width(), tmpimage.height(), nColumns, nRows, encoder_options, &handle);
         if (err.code) {
-            qCWarning(LOG_HEIFPLUGIN) << "heif_context_add_grid_image failed:" << err.message;
+            sonicWarning() << "heif_context_add_grid_image failed:" << err.message;
             if (encoder_options) {
                 heif_encoding_options_free(encoder_options);
             }
@@ -461,7 +456,7 @@ bool HEIFHandler::write(const QImage &image)
 
                 err = heif_image_extract_area(h_image, rX * 2048, rY * 2048, 2048, 2048, limits, &current_tile);
                 if (err.code) {
-                    qCWarning(LOG_HEIFPLUGIN) << "heif_image_extract_area failed:" << err.message;
+                    sonicWarning() << "heif_image_extract_area failed:" << err.message;
                     heif_image_handle_release(handle);
                     if (encoder_options) {
                         heif_encoding_options_free(encoder_options);
@@ -474,7 +469,7 @@ bool HEIFHandler::write(const QImage &image)
 
                 err = heif_image_extend_to_size_fill_with_zero(current_tile, 2048, 2048);
                 if (err.code) {
-                    qCWarning(LOG_HEIFPLUGIN) << "heif_image_extend_to_size_fill_with_zero failed:" << err.message;
+                    sonicWarning() << "heif_image_extend_to_size_fill_with_zero failed:" << err.message;
                     heif_image_release(current_tile);
                     heif_image_handle_release(handle);
                     if (encoder_options) {
@@ -493,7 +488,7 @@ bool HEIFHandler::write(const QImage &image)
                 err = heif_context_add_image_tile(context, handle, rX, rY, current_tile, encoder);
                 heif_image_release(current_tile);
                 if (err.code) {
-                    qCWarning(LOG_HEIFPLUGIN) << "heif_context_add_image_tile failed:" << err.message;
+                    sonicWarning() << "heif_context_add_image_tile failed:" << err.message;
                     heif_image_handle_release(handle);
                     if (encoder_options) {
                         heif_encoding_options_free(encoder_options);
@@ -512,7 +507,7 @@ bool HEIFHandler::write(const QImage &image)
             heif_encoding_options_free(encoder_options);
         }
 #else
-        qCWarning(LOG_HEIFPLUGIN) << "Cannot encode AVCI image, libheif is too old!";
+        sonicWarning() << "Cannot encode AVCI image, libheif is too old!";
         if (encoder_options) {
             heif_encoding_options_free(encoder_options);
         }
@@ -529,7 +524,7 @@ bool HEIFHandler::write(const QImage &image)
         }
 
         if (err.code) {
-            qCWarning(LOG_HEIFPLUGIN) << "heif_context_encode_image failed:" << err.message;
+            sonicWarning() << "heif_context_encode_image failed:" << err.message;
             heif_encoder_release(encoder);
             heif_image_release(h_image);
             heif_context_free(context);
@@ -547,7 +542,7 @@ bool HEIFHandler::write(const QImage &image)
         auto ba = exif.toByteArray();
         err = heif_context_add_exif_metadata(context, handle, ba.constData(), ba.size());
         if (err.code) {
-            qCWarning(LOG_HEIFPLUGIN) << "heif_context_add_exif_metadata failed:" << err.message;
+            sonicWarning() << "heif_context_add_exif_metadata failed:" << err.message;
             heif_image_handle_release(handle);
             heif_encoder_release(encoder);
             heif_image_release(h_image);
@@ -561,7 +556,7 @@ bool HEIFHandler::write(const QImage &image)
         auto ba = xmp.toUtf8();
         err = heif_context_add_XMP_metadata(context, handle, ba.constData(), ba.size());
         if (err.code) {
-            qCWarning(LOG_HEIFPLUGIN) << "heif_context_add_XMP_metadata failed:" << err.message;
+            sonicWarning() << "heif_context_add_XMP_metadata failed:" << err.message;
             heif_image_handle_release(handle);
             heif_encoder_release(encoder);
             heif_image_release(h_image);
@@ -581,7 +576,7 @@ bool HEIFHandler::write(const QImage &image)
     heif_image_release(h_image);
 
     if (err.code) {
-        qCWarning(LOG_HEIFPLUGIN) << "Writing HEIF image failed:" << err.message;
+        sonicWarning() << "Writing HEIF image failed:" << err.message;
         heif_context_free(context);
         return false;
     }
@@ -699,7 +694,7 @@ bool HEIFHandler::read_crop(void *heif_handle, const void *heif_ctx, const QSize
         heif_item_get_property_transform_crop_borders(ctx, item_id, crop_id, size.width(), size.height(), &l, &t, &r, &b);
 
         if (l >= size.width() || r >= size.width() || t >= size.height() || b >= size.height()) {
-            qCWarning(LOG_HEIFPLUGIN) << "Invalid crop values: left=" << l << "top=" << t << "right=" << r << "bottom=" << b;
+            sonicWarning() << "Invalid crop values: left=" << l << "top=" << t << "right=" << r << "bottom=" << b;
         }
         if (l < 0) {
             l = 0;
@@ -881,7 +876,7 @@ bool HEIFHandler::ensureDecoder()
 
     QIODevice *dev = device();
     if (dev == nullptr) {
-        qCCritical(LOG_HEIFPLUGIN) << "create_heif_reader_for_qiodevice error: device is null";
+        sonicCritical() << "create_heif_reader_for_qiodevice error: device is null";
         m_parseState = ParseHeicError;
         return false;
     }
@@ -920,7 +915,7 @@ bool HEIFHandler::ensureDecoder()
         err = heif_context_read_from_reader(ctx, &reader, dev, nullptr);
     }
     if (err.code) {
-        qCWarning(LOG_HEIFPLUGIN) << "heif_context_read_from_reader error:" << err.message;
+        sonicWarning() << "heif_context_read_from_reader error:" << err.message;
         heif_context_free(ctx);
         m_parseState = ParseHeicError;
         return false;
@@ -929,7 +924,7 @@ bool HEIFHandler::ensureDecoder()
     struct heif_image_handle *handle = nullptr;
     err = heif_context_get_primary_image_handle(ctx, &handle);
     if (err.code) {
-        qCWarning(LOG_HEIFPLUGIN) << "heif_context_get_primary_image_handle error:" << err.message;
+        sonicWarning() << "heif_context_get_primary_image_handle error:" << err.message;
         heif_context_free(ctx);
         m_parseState = ParseHeicError;
         return false;
@@ -941,7 +936,7 @@ bool HEIFHandler::ensureDecoder()
         m_parseState = ParseHeicError;
         heif_image_handle_release(handle);
         heif_context_free(ctx);
-        qCWarning(LOG_HEIFPLUGIN) << "HEIF image has zero or invalid dimension";
+        sonicWarning() << "HEIF image has zero or invalid dimension";
         return false;
     }
 
@@ -949,7 +944,7 @@ bool HEIFHandler::ensureDecoder()
         m_parseState = ParseHeicError;
         heif_image_handle_release(handle);
         heif_context_free(ctx);
-        qCWarning(LOG_HEIFPLUGIN) << "HEIF image signals large dimensions:" << handle_width << "x" << handle_height;
+        sonicWarning() << "HEIF image signals large dimensions:" << handle_width << "x" << handle_height;
         return false;
     }
 
@@ -959,7 +954,7 @@ bool HEIFHandler::ensureDecoder()
         m_parseState = ParseHeicError;
         heif_image_handle_release(handle);
         heif_context_free(ctx);
-        qCWarning(LOG_HEIFPLUGIN) << "HEIF image with undefined or unsupported bit depth.";
+        sonicWarning() << "HEIF image with undefined or unsupported bit depth.";
         return false;
     }
 
@@ -988,7 +983,7 @@ bool HEIFHandler::ensureDecoder()
         m_parseState = ParseHeicError;
         heif_image_handle_release(handle);
         heif_context_free(ctx);
-        qCWarning(LOG_HEIFPLUGIN) << "Unsupported bit depth:" << bit_depth;
+        sonicWarning() << "Unsupported bit depth:" << bit_depth;
         return false;
     }
 
@@ -1006,7 +1001,7 @@ bool HEIFHandler::ensureDecoder()
     err = heif_decode_image(handle, &img, heif_colorspace_RGB, chroma, decoder_option);
 
     if (err.code == heif_error_Invalid_input && err.subcode == heif_suberror_Unknown_NCLX_matrix_coefficients && img == nullptr) {
-        qCWarning(LOG_HEIFPLUGIN) << "Non-standard HEIF image with invalid matrix_coefficients!";
+        sonicWarning() << "Non-standard HEIF image with invalid matrix_coefficients!";
 
         // second try to decode with strict decoding disabled
         decoder_option->strict_decoding = 0;
@@ -1018,7 +1013,7 @@ bool HEIFHandler::ensureDecoder()
     }
 
     if (err.code) {
-        qCWarning(LOG_HEIFPLUGIN) << "heif_decode_image error:" << err.message;
+        sonicWarning() << "heif_decode_image error:" << err.message;
         heif_image_handle_release(handle);
         heif_context_free(ctx);
         m_parseState = ParseHeicError;
@@ -1038,7 +1033,7 @@ bool HEIFHandler::ensureDecoder()
         heif_image_handle_release(handle);
         heif_context_free(ctx);
         m_parseState = ParseHeicError;
-        qCWarning(LOG_HEIFPLUGIN) << "HEIF image size invalid:" << imageWidth << "x" << imageHeight;
+        sonicWarning() << "HEIF image size invalid:" << imageWidth << "x" << imageHeight;
         return false;
     }
 
@@ -1050,7 +1045,7 @@ bool HEIFHandler::ensureDecoder()
         heif_image_handle_release(handle);
         heif_context_free(ctx);
         m_parseState = ParseHeicError;
-        qCWarning(LOG_HEIFPLUGIN) << "HEIF data pixels information not valid!";
+        sonicWarning() << "HEIF data pixels information not valid!";
         return false;
     }
 
@@ -1060,7 +1055,7 @@ bool HEIFHandler::ensureDecoder()
         heif_image_handle_release(handle);
         heif_context_free(ctx);
         m_parseState = ParseHeicError;
-        qCWarning(LOG_HEIFPLUGIN) << "Unable to allocate memory!";
+        sonicWarning() << "Unable to allocate memory!";
         return false;
     }
 
@@ -1255,7 +1250,7 @@ bool HEIFHandler::ensureDecoder()
         heif_image_handle_release(handle);
         heif_context_free(ctx);
         m_parseState = ParseHeicError;
-        qCWarning(LOG_HEIFPLUGIN) << "Unsupported bit depth:" << bit_depth;
+        sonicWarning() << "Unsupported bit depth:" << bit_depth;
         return false;
         break;
     }
@@ -1273,13 +1268,13 @@ bool HEIFHandler::ensureDecoder()
             QByteArray ba(rawProfileSize, 0);
             err = heif_image_handle_get_raw_color_profile(handle, ba.data());
             if (err.code) {
-                qCWarning(LOG_HEIFPLUGIN) << "icc profile loading failed";
+                sonicWarning() << "icc profile loading failed";
             } else {
                 QColorSpace colorspace = QColorSpace::fromIccProfile(ba);
                 if (!colorspace.isValid()) {
-                    qCWarning(LOG_HEIFPLUGIN) << "HEIF image has Qt-unsupported or invalid ICC profile!";
+                    sonicWarning() << "HEIF image has Qt-unsupported or invalid ICC profile!";
                 } else if (colorspace.colorModel() == QColorSpace::ColorModel::Cmyk) {
-                    qCWarning(LOG_HEIFPLUGIN) << "CMYK ICC profile is not expected for HEIF, discarding the ICCprofile!";
+                    sonicWarning() << "CMYK ICC profile is not expected for HEIF, discarding the ICCprofile!";
                     colorspace = QColorSpace();
                 } else if (colorspace.colorModel() == QColorSpace::ColorModel::Gray) {
                     if (hasAlphaChannel) {
@@ -1299,7 +1294,7 @@ bool HEIFHandler::ensureDecoder()
                         }
                         colorspace = QColorSpace(gray_whitePoint, redP, greenP, blueP, trc_new, gamma_new);
                         if (!colorspace.isValid()) {
-                            qCWarning(LOG_HEIFPLUGIN) << "HEIF plugin created invalid QColorSpace!";
+                            sonicWarning() << "HEIF plugin created invalid QColorSpace!";
                         }
                     } else { // no alpha channel
                         m_current_image.convertTo(bit_depth > 8 ? QImage::Format_Grayscale16 : QImage::Format_Grayscale8);
@@ -1308,14 +1303,14 @@ bool HEIFHandler::ensureDecoder()
                 m_current_image.setColorSpace(colorspace);
             }
         } else {
-            qCWarning(LOG_HEIFPLUGIN) << "icc profile is empty or above limits";
+            sonicWarning() << "icc profile is empty or above limits";
         }
 
     } else if (profileType == heif_color_profile_type_nclx) {
         struct heif_color_profile_nclx *nclx = nullptr;
         err = heif_image_handle_get_nclx_color_profile(handle, &nclx);
         if (err.code || !nclx) {
-            qCWarning(LOG_HEIFPLUGIN) << "nclx profile loading failed";
+            sonicWarning() << "nclx profile loading failed";
         } else {
             const QPointF redPoint(nclx->color_primary_red_x, nclx->color_primary_red_y);
             const QPointF greenPoint(nclx->color_primary_green_x, nclx->color_primary_green_y);
@@ -1348,8 +1343,8 @@ bool HEIFHandler::ensureDecoder()
                 q_trc = QColorSpace::TransferFunction::Hlg;
                 break;
             default:
-                qCWarning(LOG_HEIFPLUGIN) << "CICP color_primaries: %d, transfer_characteristics: %d\nThe colorspace is unsupported by this plug-in yet."
-                                          << nclx->color_primaries << nclx->transfer_characteristics;
+                sonicWarning() << "CICP color_primaries: %d, transfer_characteristics: %d\nThe colorspace is unsupported by this plug-in yet."
+                               << nclx->color_primaries << nclx->transfer_characteristics;
                 q_trc = QColorSpace::TransferFunction::SRgb;
                 break;
             }
@@ -1371,7 +1366,7 @@ bool HEIFHandler::ensureDecoder()
             heif_nclx_color_profile_free(nclx);
 
             if (!m_current_image.colorSpace().isValid()) {
-                qCWarning(LOG_HEIFPLUGIN) << "HEIF plugin created invalid QColorSpace from NCLX!";
+                sonicWarning() << "HEIF plugin created invalid QColorSpace from NCLX!";
             }
         }
 
@@ -1395,7 +1390,7 @@ bool HEIFHandler::ensureDecoder()
                 QByteArray ba(sz, char());
                 auto err = heif_image_handle_get_metadata(handle, ids[n], ba.data());
                 if (err.code != heif_error_Ok) {
-                    qCWarning(LOG_HEIFPLUGIN) << "Error while reading metadata" << err.message;
+                    sonicWarning() << "Error while reading metadata" << err.message;
                     continue;
                 }
                 if (isXmp) {

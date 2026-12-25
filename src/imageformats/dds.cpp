@@ -16,7 +16,7 @@
 
 #include <QColorSpace>
 #include <QDataStream>
-#include <QLoggingCategory>
+#include <Sonic/Logging/Log>
 
 #include <cmath>
 
@@ -35,11 +35,6 @@
 #define DDS_MAX_IMAGE_HEIGHT DDS_MAX_IMAGE_WIDTH
 #endif
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_DDSPLUGIN, "kf.imageformats.plugins.dds", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_DDSPLUGIN, "kf.imageformats.plugins.dds", QtWarningMsg)
-#endif
 
 enum Format {
     FormatUnknown              = 0,
@@ -2544,7 +2539,7 @@ bool QDDSHandler::write(const QImage &outImage)
         return writeA32B32G32R32F(outImage, s);
     }
 
-    qCWarning(LOG_DDSPLUGIN) << "Format" << formatName(format) << "is not supported";
+    sonicWarning() << "Format" << formatName(format) << "is not supported";
     return false;
 }
 
@@ -2617,7 +2612,7 @@ bool QDDSHandler::jumpToImage(int imageNumber)
 bool QDDSHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_DDSPLUGIN) << "DDSHandler::canRead() called with no device";
+        sonicWarning() << "DDSHandler::canRead() called with no device";
         return false;
     }
 
@@ -2642,7 +2637,7 @@ bool QDDSHandler::ensureScanned() const
     that->m_format = FormatUnknown;
 
     if (device()->isSequential()) {
-        qCWarning(LOG_DDSPLUGIN) << "Sequential devices are not supported";
+        sonicWarning() << "Sequential devices are not supported";
         return false;
     }
 
@@ -2675,25 +2670,26 @@ bool QDDSHandler::verifyHeader(const DDSHeader &dds) const
     quint32 requiredFlags = DDSHeader::FlagCaps | DDSHeader::FlagHeight
             | DDSHeader::FlagWidth | DDSHeader::FlagPixelFormat;
     if ((flags & requiredFlags) != requiredFlags) {
-        qCWarning(LOG_DDSPLUGIN) << "Wrong dds.flags - not all required flags present. "
-                      "Actual flags :" << flags;
+        sonicWarning() << "Wrong dds.flags - not all required flags present. "
+                          "Actual flags :"
+                       << flags;
         return false;
     }
 
     if (dds.size != ddsSize) {
-        qCWarning(LOG_DDSPLUGIN) << "Wrong dds.size: actual =" << dds.size
-                   << "expected =" << ddsSize;
+        sonicWarning() << "Wrong dds.size: actual =" << dds.size
+                       << "expected =" << ddsSize;
         return false;
     }
 
     if (dds.pixelFormat.size != pixelFormatSize) {
-        qCWarning(LOG_DDSPLUGIN) << "Wrong dds.pixelFormat.size: actual =" << dds.pixelFormat.size
-                   << "expected =" << pixelFormatSize;
+        sonicWarning() << "Wrong dds.pixelFormat.size: actual =" << dds.pixelFormat.size
+                       << "expected =" << pixelFormatSize;
         return false;
     }
 
     if (dds.width > DDS_MAX_IMAGE_WIDTH || dds.height > DDS_MAX_IMAGE_HEIGHT) {
-        qCWarning(LOG_DDSPLUGIN) << "Can't read image with size bigger than" << DDS_MAX_IMAGE_WIDTH << "x" << DDS_MAX_IMAGE_HEIGHT << "pixels";
+        sonicWarning() << "Can't read image with size bigger than" << DDS_MAX_IMAGE_WIDTH << "x" << DDS_MAX_IMAGE_HEIGHT << "pixels";
         return false;
     }
 

@@ -28,14 +28,8 @@
 #include <QColorSpace>
 #include <QImage>
 #include <QList>
-#include <QLoggingCategory>
 #include <QMap>
-
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_RGBPLUGIN, "kf.imageformats.plugins.rgb", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_RGBPLUGIN, "kf.imageformats.plugins.rgb", QtWarningMsg)
-#endif
+#include <Sonic/Logging/Log>
 
 class RLEData : public QList<uchar>
 {
@@ -301,13 +295,13 @@ bool SGIImagePrivate::readImage(QImage &img)
     }
 
     if (_zsize > KIF_MAX_IMAGE_CHANNELS) {
-        qCDebug(LOG_RGBPLUGIN) << "Too many channels: the plugin is limited to" << KIF_MAX_IMAGE_CHANNELS << "channels";
+        sonicDebug() << "Too many channels: the plugin is limited to" << KIF_MAX_IMAGE_CHANNELS << "channels";
         return false;
     }
 
     img = imageAlloc(size(), format());
     if (img.isNull()) {
-        qCWarning(LOG_RGBPLUGIN) << "Failed to allocate image, invalid dimensions?" << QSize(_xsize, _ysize);
+        sonicWarning() << "Failed to allocate image, invalid dimensions?" << QSize(_xsize, _ysize);
         return false;
     }
 
@@ -365,14 +359,14 @@ bool SGIImagePrivate::readImage(QImage &img)
         for (uint o = 0; o < _numrows; o++) {
             // don't add start+length: uint32 wrap would pass a corrupt file
             if (_starttab[o] > dataSize || _lengthtab[o] > dataSize - _starttab[o]) {
-                //                 qCDebug(LOG_RGBPLUGIN) << "image corrupt (sanity check failed)";
+                //                 sonicDebug() << "image corrupt (sanity check failed)";
                 return false;
             }
         }
     }
 
     if (!readData(img)) {
-        //         qCDebug(LOG_RGBPLUGIN) << "image corrupt (incomplete scanline)";
+        //         sonicDebug() << "image corrupt (incomplete scanline)";
         return false;
     }
 
@@ -495,7 +489,7 @@ bool SGIImagePrivate::scanData(const QImage &img, const QImage::Format &tfmt, co
     for (y = 0; y < _ysize; y++) {
         const int yPos = _ysize - y - 1; // scanline doesn't do any sanity checking
         if (yPos >= img.height()) {
-            qCWarning(LOG_RGBPLUGIN) << "Failed to get scanline for" << yPos;
+            sonicWarning() << "Failed to get scanline for" << yPos;
             return false;
         }
 
@@ -516,7 +510,7 @@ bool SGIImagePrivate::scanData(const QImage &img, const QImage::Format &tfmt, co
         for (y = 0; y < _ysize; y++) {
             const int yPos = _ysize - y - 1;
             if (yPos >= img.height()) {
-                qCWarning(LOG_RGBPLUGIN) << "Failed to get scanline for" << yPos;
+                sonicWarning() << "Failed to get scanline for" << yPos;
                 return false;
             }
 
@@ -531,7 +525,7 @@ bool SGIImagePrivate::scanData(const QImage &img, const QImage::Format &tfmt, co
         for (y = 0; y < _ysize; y++) {
             const int yPos = _ysize - y - 1;
             if (yPos >= img.height()) {
-                qCWarning(LOG_RGBPLUGIN) << "Failed to get scanline for" << yPos;
+                sonicWarning() << "Failed to get scanline for" << yPos;
                 return false;
             }
 
@@ -551,7 +545,7 @@ bool SGIImagePrivate::scanData(const QImage &img, const QImage::Format &tfmt, co
     for (y = 0; y < _ysize; y++) {
         const int yPos = _ysize - y - 1;
         if (yPos >= img.height()) {
-            qCWarning(LOG_RGBPLUGIN) << "Failed to get scanline for" << yPos;
+            sonicWarning() << "Failed to get scanline for" << yPos;
             return false;
         }
 
@@ -681,7 +675,7 @@ bool SGIImagePrivate::writeHeader()
 bool SGIImagePrivate::writeRle()
 {
     _rle = 1;
-    //     qCDebug(LOG_RGBPLUGIN) << "writing RLE data";
+    //     sonicDebug() << "writing RLE data";
     if (!writeHeader()) {
         return false;
     }
@@ -813,7 +807,7 @@ bool SGIImagePrivate::writeImage(const QImage &image)
     _rlemap.setBaseOffset(512 + _numrows * 2 * sizeof(quint32));
 
     if (!scanData(image, tfmt, tcs)) {
-        //         qCDebug(LOG_RGBPLUGIN) << "this can't happen";
+        //         sonicDebug() << "this can't happen";
         return false;
     }
 
@@ -903,7 +897,7 @@ QVariant RGBHandler::option(ImageOption option) const
 bool RGBHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_RGBPLUGIN) << "RGBHandler::canRead() called with no device";
+        sonicWarning() << "RGBHandler::canRead() called with no device";
         return false;
     }
 

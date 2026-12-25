@@ -17,10 +17,7 @@
 #include <QFloat16>
 #include <QIODevice>
 #include <QImage>
-#include <QLoggingCategory>
-
-Q_DECLARE_LOGGING_CATEGORY(LOG_PFMPLUGIN)
-Q_LOGGING_CATEGORY(LOG_PFMPLUGIN, "kf.imageformats.plugins.pfm", QtWarningMsg)
+#include <Sonic/Logging/Log>
 
 /* *** PFM_MAX_IMAGE_WIDTH and PFM_MAX_IMAGE_HEIGHT ***
  * The maximum size in pixel allowed by the plugin.
@@ -217,7 +214,7 @@ bool PFMHandler::canRead() const
 bool PFMHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_PFMPLUGIN) << "PFMHandler::canRead() called with no device";
+        sonicWarning() << "PFMHandler::canRead() called with no device";
         return false;
     }
 
@@ -255,7 +252,7 @@ bool PFMHandler::read(QImage *image)
 {
     auto&& header = d->m_header;
     if (!header.read(device())) {
-        qCWarning(LOG_PFMPLUGIN) << "PFMHandler::read() invalid header";
+        sonicWarning() << "PFMHandler::read() invalid header";
         return false;
     }
 
@@ -265,7 +262,7 @@ bool PFMHandler::read(QImage *image)
 
     auto img = imageAlloc(header.size(), header.format());
     if (img.isNull()) {
-        qCWarning(LOG_PFMPLUGIN) << "PFMHandler::read() error while allocating the image";
+        sonicWarning() << "PFMHandler::read() error while allocating the image";
         return false;
     }
 
@@ -277,7 +274,7 @@ bool PFMHandler::read(QImage *image)
             ok = readScanLine<float>(y, s, img, header);
         }
         if (!ok) {
-            qCWarning(LOG_PFMPLUGIN) << "PFMHandler::read() detected corrupted data";
+            sonicWarning() << "PFMHandler::read() detected corrupted data";
             return false;
         }
     }

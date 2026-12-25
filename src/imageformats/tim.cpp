@@ -10,10 +10,7 @@
 
 #include <QIODevice>
 #include <QImage>
-#include <QLoggingCategory>
-
-Q_DECLARE_LOGGING_CATEGORY(LOG_TIMPLUGIN)
-Q_LOGGING_CATEGORY(LOG_TIMPLUGIN, "kf.imageformats.plugins.tim", QtWarningMsg)
+#include <Sonic/Logging/Log>
 
 #define TYPE_4BPP 0 // never seen
 #define TYPE_IDX_4BPP 8
@@ -256,7 +253,7 @@ bool TIMHandler::canRead() const
 bool TIMHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_TIMPLUGIN) << "TIMHandler::canRead() called with no device";
+        sonicWarning() << "TIMHandler::canRead() called with no device";
         return false;
     }
 
@@ -273,20 +270,20 @@ bool TIMHandler::read(QImage *image)
     auto&& header = d->m_header;
 
     if (!header.read(device())) {
-        qCWarning(LOG_TIMPLUGIN) << "TIMHandler::read() invalid header";
+        sonicWarning() << "TIMHandler::read() invalid header";
         return false;
     }
 
     auto img = imageAlloc(header.size(), header.format());
     if (img.isNull()) {
-        qCWarning(LOG_TIMPLUGIN) << "TIMHandler::read() error while allocating the image";
+        sonicWarning() << "TIMHandler::read() error while allocating the image";
         return false;
     }
 
     if (img.format() == QImage::Format_Indexed8) {
         auto pal = header.palette();
         if (pal.isEmpty()) {
-            qCWarning(LOG_TIMPLUGIN) << "TIMHandler::read() error while reading the palette";
+            sonicWarning() << "TIMHandler::read() error while reading the palette";
             return false;
         }
         img.setColorTable(pal);
@@ -294,7 +291,7 @@ bool TIMHandler::read(QImage *image)
 
     auto d = device();
     if (!header.jumpToImageData(d)) {
-        qCWarning(LOG_TIMPLUGIN) << "TIMHandler::read() error while seeking image data";
+        sonicWarning() << "TIMHandler::read() error while seeking image data";
         return false;
     }
 
@@ -308,7 +305,7 @@ bool TIMHandler::read(QImage *image)
         auto line = reinterpret_cast<char*>(img.scanLine(y));
         auto tbuf = tmpBuff.isEmpty() ? line : tmpBuff.data();
         if (d->read(tbuf, size) != size) {
-            qCWarning(LOG_TIMPLUGIN) << "TIMHandler::read() error while reading image scanline";
+            sonicWarning() << "TIMHandler::read() error while reading image scanline";
             return false;
         }
         if (img.format() == QImage::Format_RGB555) {

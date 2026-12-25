@@ -96,15 +96,9 @@
 #include <QImage>
 #include <QImageIOPlugin>
 #include <QLocale>
-#include <QLoggingCategory>
 #include <QThread>
 #include <QTimeZone>
-
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_EXRPLUGIN, "kf.imageformats.plugins.exr", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_EXRPLUGIN, "kf.imageformats.plugins.exr", QtWarningMsg)
-#endif
+#include <Sonic/Logging/Log>
 
 #ifndef EXR_DISABLE_ADOBE_ATTRIBUTE
 #if QT_VERSION_CHECK(OPENEXR_VERSION_MAJOR, OPENEXR_VERSION_MINOR, OPENEXR_VERSION_PATCH) < QT_VERSION_CHECK(3, 3, 0)
@@ -308,7 +302,7 @@ static QString setLayerName(Imf::RgbaInputFile &file, qint32 imageNumber = -1)
 [[maybe_unused]] static void printAttributes(const Imf::Header& h)
 {
     for (auto i = h.begin(); i != h.end(); ++i) {
-        qCDebug(LOG_EXRPLUGIN) << i.name() << i.attribute().typeName();
+        sonicDebug() << i.name() << i.attribute().typeName();
     }
 }
 #endif
@@ -513,14 +507,14 @@ bool EXRHandler::read(QImage *outImage)
 
         // limiting the maximum image size on a reasonable size (as done in other plugins)
         if (width > EXR_MAX_IMAGE_WIDTH || height > EXR_MAX_IMAGE_HEIGHT) {
-            qCWarning(LOG_EXRPLUGIN) << "The maximum image size is limited to" << EXR_MAX_IMAGE_WIDTH << "x" << EXR_MAX_IMAGE_HEIGHT << "px";
+            sonicWarning() << "The maximum image size is limited to" << EXR_MAX_IMAGE_WIDTH << "x" << EXR_MAX_IMAGE_HEIGHT << "px";
             return false;
         }
 
         // creating the image
         QImage image = imageAlloc(width, height, imageFormat(file));
         if (image.isNull()) {
-            qCWarning(LOG_EXRPLUGIN) << "Failed to allocate image, invalid size?" << QSize(width, height);
+            sonicWarning() << "Failed to allocate image, invalid size?" << QSize(width, height);
             return false;
         }
         if (!layerName.isEmpty()) {
@@ -762,7 +756,7 @@ bool EXRHandler::write(const QImage &image)
 
         // limiting the maximum image size on a reasonable size (as done in other plugins)
         if (width > EXR_MAX_IMAGE_WIDTH || height > EXR_MAX_IMAGE_HEIGHT) {
-            qCWarning(LOG_EXRPLUGIN) << "The maximum image size is limited to" << EXR_MAX_IMAGE_WIDTH << "x" << EXR_MAX_IMAGE_HEIGHT << "px";
+            sonicWarning() << "The maximum image size is limited to" << EXR_MAX_IMAGE_WIDTH << "x" << EXR_MAX_IMAGE_HEIGHT << "px";
             return false;
         }
 
@@ -1046,7 +1040,7 @@ int EXRHandler::currentImageNumber() const
 bool EXRHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_EXRPLUGIN) << "EXRHandler::canRead() called with no device";
+        sonicWarning() << "EXRHandler::canRead() called with no device";
         return false;
     }
 

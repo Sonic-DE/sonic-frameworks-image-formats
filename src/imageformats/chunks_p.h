@@ -19,16 +19,14 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QHash>
-#include <QImage>
 #include <QIODevice>
-#include <QLoggingCategory>
+#include <QImage>
 #include <QPoint>
-#include <QSize>
 #include <QSharedPointer>
+#include <QSize>
+#include <Sonic/Logging/Log>
 
 #include "microexif_p.h"
-
-Q_DECLARE_LOGGING_CATEGORY(LOG_IFFPLUGIN)
 
 // Main chunks (Standard)
 #define CAT__CHUNK QByteArray("CAT ")

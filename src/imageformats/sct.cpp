@@ -11,13 +11,11 @@
 
 #include <array>
 
-#include <QtGlobal>
-#include <QIODevice>
 #include <QBuffer>
+#include <QIODevice>
 #include <QImage>
-#include <QLoggingCategory>
-
-Q_LOGGING_CATEGORY(LOG_SCTPLUGIN, "kf.imageformats.plugins.scitex", QtWarningMsg)
+#include <QtGlobal>
+#include <Sonic/Logging/Log>
 
 /* *** SCT_MAX_IMAGE_WIDTH and SCT_MAX_IMAGE_HEIGHT ***
  * The maximum size in pixel allowed by the plugin.
@@ -328,7 +326,7 @@ bool ScitexHandler::canRead() const
 bool ScitexHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_SCTPLUGIN) << "ScitexHandler::canRead() called with no device";
+        sonicWarning() << "ScitexHandler::canRead() called with no device";
         return false;
     }
     ScitexHandlerPrivate hp;
@@ -342,7 +340,7 @@ bool ScitexHandler::read(QImage *image)
 {
     auto dev = device();
     if (dev == nullptr) {
-        qCWarning(LOG_SCTPLUGIN) << "ScitexHandler::read() called with no device";
+        sonicWarning() << "ScitexHandler::read() called with no device";
         return false;
     }
     if (!d->loadHeader(dev)) {

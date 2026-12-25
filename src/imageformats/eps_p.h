@@ -8,7 +8,7 @@
 #define KIMG_EPS_P_H
 
 #include <QImageIOPlugin>
-#include <QLoggingCategory>
+#include <Sonic/Logging/Log>
 
 class EPSHandler : public QImageIOHandler
 {
@@ -31,7 +31,5 @@ public:
     Capabilities capabilities(QIODevice *device, const QByteArray &format) const override;
     QImageIOHandler *create(QIODevice *device, const QByteArray &format = QByteArray()) const override;
 };
-
-Q_DECLARE_LOGGING_CATEGORY(EPSPLUGIN)
 
 #endif // KIMG_EPS_P_H

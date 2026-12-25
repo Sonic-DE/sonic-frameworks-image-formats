@@ -7,7 +7,6 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QCoreApplication>
-#include <QDebug>
 #include <QFile>
 #include <QImageReader>
 #include <QMetaEnum>

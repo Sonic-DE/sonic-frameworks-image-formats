@@ -7,13 +7,8 @@
 #include "photoshop_p.h"
 #include "util_p.h"
 
-#include <QLoggingCategory>
-
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_PSDSHARED, "kf.imageformats.plugins.psdshared", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_PSDSHARED, "kf.imageformats.plugins.psdshared", QtWarningMsg)
-#endif
+// Logs under the component of the plugin this is compiled into.
+#include <Sonic/Logging/Log>
 
 QString readPascalString(QDataStream &s, qint32 alignBytes, qint32 *size)
 {
@@ -100,7 +95,7 @@ PSDImageResourceSection readImageResourceSection(QDataStream &s, bool *ok)
         DEC_SIZE(sizeof(signature))
         // NOTE: MeSa signature is not documented but found in some old PSD take from Photoshop 7.0 CD.
         if (signature != S_8BIM && signature != S_MeSa) { // 8BIM and MeSa
-            qCDebug(LOG_PSDSHARED) << "Invalid Image Resource Block Signature!";
+            sonicDebug() << "Invalid Image Resource Block Signature!";
             *ok = false;
             break;
         }
@@ -124,7 +119,7 @@ PSDImageResourceSection readImageResourceSection(QDataStream &s, bool *ok)
         DEC_SIZE(sizeof(dataSize))
         if (auto dev = s.device()) {
             if (dataSize > size) {
-                qCDebug(LOG_PSDSHARED) << "Invalid Image Resource Block Data Size!";
+                sonicDebug() << "Invalid Image Resource Block Data Size!";
                 *ok = false;
                 break;
             }
@@ -135,7 +130,7 @@ PSDImageResourceSection readImageResourceSection(QDataStream &s, bool *ok)
             DEC_SIZE(read)
         }
         if (read != qint64(dataSize)) {
-            qCDebug(LOG_PSDSHARED) << "Image Resource Block Read Error!";
+            sonicDebug() << "Image Resource Block Read Error!";
             *ok = false;
             break;
         }

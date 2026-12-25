@@ -14,8 +14,6 @@
 #include <array>
 #include <limits>
 
-SONIC_LOGGING_COMPONENT("org.sonicde.frameworks.imageformats.apng")
-
 namespace {
 const QByteArray kSignature = QByteArrayLiteral("\x89PNG\r\n\x1a\n");
 // acTL must come before the image data; a still PNG with more than this in front of it is left to Qt.

@@ -6,9 +6,9 @@
     SPDX-License-Identifier: BSD-2-Clause
 */
 
-#include <QLoggingCategory>
 #include <QThread>
 #include <QtGlobal>
+#include <Sonic/Logging/Log>
 
 #include "jxl_p.h"
 #include "microexif_p.h"
@@ -21,11 +21,6 @@
 
 #include <string.h>
 
-#ifdef QT_DEBUG
-Q_LOGGING_CATEGORY(LOG_JXLPLUGIN, "kf.imageformats.plugins.jxl", QtDebugMsg)
-#else
-Q_LOGGING_CATEGORY(LOG_JXLPLUGIN, "kf.imageformats.plugins.jxl", QtWarningMsg)
-#endif
 
 #ifndef JXL_QT_AUTOTRANSFORM
 #define JXL_QT_AUTOTRANSFORM
@@ -186,7 +181,7 @@ bool QJpegXLHandler::ensureDecoder()
     // Creating the decoder (it makes a deep copy of memory manager)
     m_decoder = JxlDecoderCreate(&memory_manager);
     if (!m_decoder) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderCreate failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderCreate failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -205,14 +200,14 @@ bool QJpegXLHandler::ensureDecoder()
         m_runner = JxlThreadParallelRunnerCreate(nullptr, num_worker_threads);
 
         if (JxlDecoderSetParallelRunner(m_decoder, JxlThreadParallelRunner, m_runner) != JXL_DEC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetParallelRunner failed");
+            sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetParallelRunner failed");
             m_parseState = ParseJpegXLError;
             return false;
         }
     }
 
     if (JxlDecoderSetInput(m_decoder, reinterpret_cast<const uint8_t *>(m_rawData.constData()), m_rawData.size()) != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetInput failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetInput failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -221,38 +216,38 @@ bool QJpegXLHandler::ensureDecoder()
 
     JxlDecoderStatus status = JxlDecoderSubscribeEvents(m_decoder, JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING | JXL_DEC_FRAME);
     if (status == JXL_DEC_ERROR) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSubscribeEvents failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSubscribeEvents failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
 
     status = JxlDecoderProcessInput(m_decoder);
     if (status == JXL_DEC_ERROR) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JXL decoding failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JXL decoding failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
     if (status == JXL_DEC_NEED_MORE_INPUT) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JXL data incomplete");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JXL data incomplete");
         m_parseState = ParseJpegXLError;
         return false;
     }
 
     status = JxlDecoderGetBasicInfo(m_decoder, &m_basicinfo);
     if (status != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JXL basic info not available");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JXL basic info not available");
         m_parseState = ParseJpegXLError;
         return false;
     }
 
     if (m_basicinfo.xsize == 0 || m_basicinfo.ysize == 0) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JXL image has zero dimensions");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JXL image has zero dimensions");
         m_parseState = ParseJpegXLError;
         return false;
     }
 
     if (m_basicinfo.xsize > MAX_IMAGE_WIDTH || m_basicinfo.ysize > MAX_IMAGE_HEIGHT) {
-        qCWarning(LOG_JXLPLUGIN, "JXL image (%dx%d) is too large", m_basicinfo.xsize, m_basicinfo.ysize);
+        sonicWarning().noquote() << QString::asprintf("JXL image (%dx%d) is too large", m_basicinfo.xsize, m_basicinfo.ysize);
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -269,7 +264,7 @@ bool QJpegXLHandler::countALLFrames()
 
     JxlDecoderStatus status = JxlDecoderProcessInput(m_decoder);
     if (status != JXL_DEC_COLOR_ENCODING) {
-        qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_COLOR_ENCODING", status);
+        sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_COLOR_ENCODING", status);
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -282,10 +277,10 @@ bool QJpegXLHandler::countALLFrames()
             if (jxlcms) {
                 status = JxlDecoderSetCms(m_decoder, *jxlcms);
                 if (status != JXL_DEC_SUCCESS) {
-                    qCWarning(LOG_JXLPLUGIN, "JxlDecoderSetCms ERROR");
+                    sonicWarning().noquote() << QString::asprintf("JxlDecoderSetCms ERROR");
                 }
             } else {
-                qCWarning(LOG_JXLPLUGIN, "No JPEG XL CMS Interface");
+                sonicWarning().noquote() << QString::asprintf("No JPEG XL CMS Interface");
             }
         }
 
@@ -363,16 +358,16 @@ bool QJpegXLHandler::countALLFrames()
                     m_colorspace = QColorSpace::fromIccProfile(icc_data);
 
                     if (!m_colorspace.isValid()) {
-                        qCWarning(LOG_JXLPLUGIN, "JXL image has Qt-unsupported or invalid ICC profile!");
+                        sonicWarning().noquote() << QString::asprintf("JXL image has Qt-unsupported or invalid ICC profile!");
                     }
                 } else {
-                    qCWarning(LOG_JXLPLUGIN, "Failed to obtain data from JPEG XL decoder");
+                    sonicWarning().noquote() << QString::asprintf("Failed to obtain data from JPEG XL decoder");
                 }
             } else {
-                qCWarning(LOG_JXLPLUGIN, "Empty ICC data");
+                sonicWarning().noquote() << QString::asprintf("Empty ICC data");
             }
         } else {
-            qCWarning(LOG_JXLPLUGIN, "no ICC, other color profile");
+            sonicWarning().noquote() << QString::asprintf("no ICC, other color profile");
         }
     }
 
@@ -384,13 +379,13 @@ bool QJpegXLHandler::countALLFrames()
             if (status != JXL_DEC_FRAME) {
                 switch (status) {
                 case JXL_DEC_ERROR:
-                    qCWarning(LOG_JXLPLUGIN, "ERROR: JXL decoding failed");
+                    sonicWarning().noquote() << QString::asprintf("ERROR: JXL decoding failed");
                     break;
                 case JXL_DEC_NEED_MORE_INPUT:
-                    qCWarning(LOG_JXLPLUGIN, "ERROR: JXL data incomplete");
+                    sonicWarning().noquote() << QString::asprintf("ERROR: JXL data incomplete");
                     break;
                 default:
-                    qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_FRAME", status);
+                    sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_FRAME", status);
                     break;
                 }
                 m_parseState = ParseJpegXLError;
@@ -398,7 +393,7 @@ bool QJpegXLHandler::countALLFrames()
             }
 
             if (JxlDecoderGetFrameHeader(m_decoder, &frame_header) != JXL_DEC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderGetFrameHeader failed");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderGetFrameHeader failed");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -417,13 +412,13 @@ bool QJpegXLHandler::countALLFrames()
         }
 
         if (m_framedelays.isEmpty()) {
-            qCWarning(LOG_JXLPLUGIN, "no frames loaded by the JXL plug-in");
+            sonicWarning().noquote() << QString::asprintf("no frames loaded by the JXL plug-in");
             m_parseState = ParseJpegXLError;
             return false;
         }
 
         if (m_framedelays.count() == 1) {
-            qCWarning(LOG_JXLPLUGIN, "JXL file was marked as animation but it has only one frame.");
+            sonicWarning().noquote() << QString::asprintf("JXL file was marked as animation but it has only one frame.");
             m_basicinfo.have_animation = JXL_FALSE;
         }
     } else { // static picture
@@ -438,7 +433,7 @@ bool QJpegXLHandler::countALLFrames()
         for (uint32_t index = 0; index < m_basicinfo.num_extra_channels; index++) {
             status = JxlDecoderGetExtraChannelInfo(m_decoder, index, &channel_info);
             if (status != JXL_DEC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "JxlDecoderGetExtraChannelInfo for channel %d returned %d", index, status);
+                sonicWarning().noquote() << QString::asprintf("JxlDecoderGetExtraChannelInfo for channel %d returned %d", index, status);
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -454,7 +449,7 @@ bool QJpegXLHandler::countALLFrames()
                             for (uint32_t alpha_index = index + 1; alpha_index < m_basicinfo.num_extra_channels; alpha_index++) {
                                 status = JxlDecoderGetExtraChannelInfo(m_decoder, alpha_index, &channel_info);
                                 if (status != JXL_DEC_SUCCESS) {
-                                    qCWarning(LOG_JXLPLUGIN, "JxlDecoderGetExtraChannelInfo for channel %d returned %d", alpha_index, status);
+                                    sonicWarning().noquote() << QString::asprintf("JxlDecoderGetExtraChannelInfo for channel %d returned %d", alpha_index, status);
                                     m_parseState = ParseJpegXLError;
                                     return false;
                                 }
@@ -467,14 +462,14 @@ bool QJpegXLHandler::countALLFrames()
                             }
 
                             if (!alpha_found) {
-                                qCWarning(LOG_JXLPLUGIN, "JXL BasicInfo indicate Alpha channel but it was not found");
+                                sonicWarning().noquote() << QString::asprintf("JXL BasicInfo indicate Alpha channel but it was not found");
                                 m_parseState = ParseJpegXLError;
                                 return false;
                             }
                         }
                     }
                 } else {
-                    qCWarning(LOG_JXLPLUGIN, "JXL has BLACK channel but colorspace is not CMYK!");
+                    sonicWarning().noquote() << QString::asprintf("JXL has BLACK channel but colorspace is not CMYK!");
                 }
                 break;
             } else if ((channel_info.type == JXL_CHANNEL_ALPHA) && !alpha_found) {
@@ -484,7 +479,7 @@ bool QJpegXLHandler::countALLFrames()
         }
 
         if (!m_isCMYK && (m_colorspace.colorModel() == QColorSpace::ColorModel::Cmyk)) {
-            qCWarning(LOG_JXLPLUGIN, "JXL has CMYK colorspace but BLACK channel was not found!");
+            sonicWarning().noquote() << QString::asprintf("JXL has CMYK colorspace but BLACK channel was not found!");
         }
     }
 
@@ -507,7 +502,7 @@ bool QJpegXLHandler::decode_one_frame()
 {
     JxlDecoderStatus status = JxlDecoderProcessInput(m_decoder);
     if (status != JXL_DEC_NEED_IMAGE_OUT_BUFFER) {
-        qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_NEED_IMAGE_OUT_BUFFER", status);
+        sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_NEED_IMAGE_OUT_BUFFER", status);
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -534,7 +529,7 @@ bool QJpegXLHandler::decode_one_frame()
         if (m_basicinfo.alpha_bits > 0) { // CMYK + alpha
             QImage tmp_cmyk_image = imageAlloc(m_basicinfo.xsize, m_basicinfo.ysize, QImage::Format_CMYK8888);
             if (tmp_cmyk_image.isNull()) {
-                qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated");
+                sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -543,7 +538,7 @@ bool QJpegXLHandler::decode_one_frame()
 
             uchar *pixels_alpha = reinterpret_cast<uchar *>(malloc(extra_buffer_size));
             if (!pixels_alpha) {
-                qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated for ALPHA channel");
+                sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated for ALPHA channel");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -552,7 +547,7 @@ bool QJpegXLHandler::decode_one_frame()
             if (!pixels_cmy) {
                 free(pixels_alpha);
                 pixels_alpha = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated for CMY buffer");
+                sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated for CMY buffer");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -563,7 +558,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_cmy = nullptr;
                 free(pixels_alpha);
                 pixels_alpha = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated for BLACK buffer");
+                sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated for BLACK buffer");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -575,7 +570,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_cmy = nullptr;
                 free(pixels_alpha);
                 pixels_alpha = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetImageOutBuffer failed");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetImageOutBuffer failed");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -587,7 +582,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_cmy = nullptr;
                 free(pixels_alpha);
                 pixels_alpha = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetExtraChannelBuffer failed");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetExtraChannelBuffer failed");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -599,7 +594,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_cmy = nullptr;
                 free(pixels_alpha);
                 pixels_alpha = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetExtraChannelBuffer failed");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetExtraChannelBuffer failed");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -612,7 +607,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_cmy = nullptr;
                 free(pixels_alpha);
                 pixels_alpha = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_FULL_IMAGE", status);
+                sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_FULL_IMAGE", status);
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -646,7 +641,7 @@ bool QJpegXLHandler::decode_one_frame()
             if (m_current_image.isNull()) {
                 free(pixels_alpha);
                 pixels_alpha = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "ERROR: convertedToColorSpace returned empty image");
+                sonicWarning().noquote() << QString::asprintf("ERROR: convertedToColorSpace returned empty image");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -674,7 +669,7 @@ bool QJpegXLHandler::decode_one_frame()
         } else { // CMYK (no alpha)
             m_current_image = imageAlloc(m_basicinfo.xsize, m_basicinfo.ysize, QImage::Format_CMYK8888);
             if (m_current_image.isNull()) {
-                qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated");
+                sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -683,7 +678,7 @@ bool QJpegXLHandler::decode_one_frame()
 
             pixels_cmy = reinterpret_cast<uchar *>(malloc(cmy_buffer_size));
             if (!pixels_cmy) {
-                qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated for CMY buffer");
+                sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated for CMY buffer");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -692,7 +687,7 @@ bool QJpegXLHandler::decode_one_frame()
             if (!pixels_black) {
                 free(pixels_cmy);
                 pixels_cmy = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated for BLACK buffer");
+                sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated for BLACK buffer");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -702,7 +697,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_black = nullptr;
                 free(pixels_cmy);
                 pixels_cmy = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetImageOutBuffer failed");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetImageOutBuffer failed");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -712,7 +707,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_black = nullptr;
                 free(pixels_cmy);
                 pixels_cmy = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetExtraChannelBuffer failed");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetExtraChannelBuffer failed");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -723,7 +718,7 @@ bool QJpegXLHandler::decode_one_frame()
                 pixels_black = nullptr;
                 free(pixels_cmy);
                 pixels_cmy = nullptr;
-                qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_FULL_IMAGE", status);
+                sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_FULL_IMAGE", status);
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -756,7 +751,7 @@ bool QJpegXLHandler::decode_one_frame()
     } else { // RGB or GRAY
         m_current_image = imageAlloc(m_basicinfo.xsize, m_basicinfo.ysize, m_input_image_format);
         if (m_current_image.isNull()) {
-            qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated");
+            sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated");
             m_parseState = ParseJpegXLError;
             return false;
         }
@@ -778,21 +773,21 @@ bool QJpegXLHandler::decode_one_frame()
             rgb_buffer_size += 2 * size_t(m_input_pixel_format.num_channels) * size_t(m_current_image.width());
             break;
         default:
-            qCWarning(LOG_JXLPLUGIN, "ERROR: unsupported data type");
+            sonicWarning().noquote() << QString::asprintf("ERROR: unsupported data type");
             m_parseState = ParseJpegXLError;
             return false;
             break;
         }
 
         if (JxlDecoderSetImageOutBuffer(m_decoder, &m_input_pixel_format, m_current_image.bits(), rgb_buffer_size) != JXL_DEC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetImageOutBuffer failed");
+            sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetImageOutBuffer failed");
             m_parseState = ParseJpegXLError;
             return false;
         }
 
         status = JxlDecoderProcessInput(m_decoder);
         if (status != JXL_DEC_FULL_IMAGE) {
-            qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_FULL_IMAGE", status);
+            sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_FULL_IMAGE", status);
             m_parseState = ParseJpegXLError;
             return false;
         }
@@ -859,33 +854,33 @@ bool QJpegXLHandler::read(QImage *image)
 bool QJpegXLHandler::write(const QImage &image)
 {
     if (image.format() == QImage::Format_Invalid) {
-        qCWarning(LOG_JXLPLUGIN, "No image data to save");
+        sonicWarning().noquote() << QString::asprintf("No image data to save");
         return false;
     }
 
     if ((image.width() == 0) || (image.height() == 0)) {
-        qCWarning(LOG_JXLPLUGIN, "Image has zero dimension!");
+        sonicWarning().noquote() << QString::asprintf("Image has zero dimension!");
         return false;
     }
 
     if ((image.width() > MAX_IMAGE_WIDTH) || (image.height() > MAX_IMAGE_HEIGHT)) {
-        qCWarning(LOG_JXLPLUGIN, "Image (%dx%d) is too large to save!", image.width(), image.height());
+        sonicWarning().noquote() << QString::asprintf("Image (%dx%d) is too large to save!", image.width(), image.height());
         return false;
     }
 
     size_t pixel_count = size_t(image.width()) * image.height();
     if (MAX_IMAGE_PIXELS && pixel_count > MAX_IMAGE_PIXELS) {
-        qCWarning(LOG_JXLPLUGIN,
-                  "Image (%dx%d) will not be saved because it has more than %d megapixels!",
-                  image.width(),
-                  image.height(),
-                  MAX_IMAGE_PIXELS / 1024 / 1024);
+        sonicWarning().noquote() << QString::asprintf(
+            "Image (%dx%d) will not be saved because it has more than %d megapixels!",
+            image.width(),
+            image.height(),
+            MAX_IMAGE_PIXELS / 1024 / 1024);
         return false;
     }
 
     JxlEncoder *encoder = JxlEncoderCreate(nullptr);
     if (!encoder) {
-        qCWarning(LOG_JXLPLUGIN, "Failed to create Jxl encoder");
+        sonicWarning().noquote() << QString::asprintf("Failed to create Jxl encoder");
         return false;
     }
 
@@ -895,7 +890,7 @@ bool QJpegXLHandler::write(const QImage &image)
     if (num_worker_threads > 1) {
         runner = JxlThreadParallelRunnerCreate(nullptr, num_worker_threads);
         if (JxlEncoderSetParallelRunner(encoder, JxlThreadParallelRunner, runner) != JXL_ENC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetParallelRunner failed");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderSetParallelRunner failed");
             JxlThreadParallelRunnerDestroy(runner);
             JxlEncoderDestroy(encoder);
             return false;
@@ -972,7 +967,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         const QByteArray cmyk_profile = image.colorSpace().iccProfile();
         if (cmyk_profile.isEmpty()) {
-            qCWarning(LOG_JXLPLUGIN, "ERROR saving CMYK JXL: empty ICC profile");
+            sonicWarning().noquote() << QString::asprintf("ERROR saving CMYK JXL: empty ICC profile");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -982,7 +977,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         status = JxlEncoderSetBasicInfo(encoder, &output_info);
         if (status != JXL_ENC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetBasicInfo for CMYK image failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderSetBasicInfo for CMYK image failed!");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -992,7 +987,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         status = JxlEncoderSetExtraChannelInfo(encoder, 0, &extra_black_channel);
         if (status != JXL_ENC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetExtraChannelInfo for CMYK image failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderSetExtraChannelInfo for CMYK image failed!");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1002,7 +997,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         status = JxlEncoderSetICCProfile(encoder, reinterpret_cast<const uint8_t *>(cmyk_profile.constData()), cmyk_profile.size());
         if (status != JXL_ENC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetICCProfile for CMYK image failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderSetICCProfile for CMYK image failed!");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1015,7 +1010,7 @@ bool QJpegXLHandler::write(const QImage &image)
             const char *box_type = "Exif";
             status = JxlEncoderAddBox(encoder, box_type, reinterpret_cast<const uint8_t *>(exif_data.constData()), exif_data.size(), JXL_FALSE);
             if (status != JXL_ENC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "JxlEncoderAddBox failed!");
+                sonicWarning().noquote() << QString::asprintf("JxlEncoderAddBox failed!");
                 if (runner) {
                     JxlThreadParallelRunnerDestroy(runner);
                 }
@@ -1028,7 +1023,7 @@ bool QJpegXLHandler::write(const QImage &image)
             const char *box_type = "xml ";
             status = JxlEncoderAddBox(encoder, box_type, reinterpret_cast<const uint8_t *>(xmp_data.constData()), xmp_data.size(), JXL_FALSE);
             if (status != JXL_ENC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "JxlEncoderAddBox failed!");
+                sonicWarning().noquote() << QString::asprintf("JxlEncoderAddBox failed!");
                 if (runner) {
                     JxlThreadParallelRunnerDestroy(runner);
                 }
@@ -1046,7 +1041,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         pixels_cmy = reinterpret_cast<uchar *>(malloc(cmy_buffer_size));
         if (!pixels_cmy) {
-            qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated for CMY buffer");
+            sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated for CMY buffer");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1056,7 +1051,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         pixels_black = reinterpret_cast<uchar *>(malloc(extra_buffer_size));
         if (!pixels_black) {
-            qCWarning(LOG_JXLPLUGIN, "Memory cannot be allocated for BLACK buffer");
+            sonicWarning().noquote() << QString::asprintf("Memory cannot be allocated for BLACK buffer");
             free(pixels_cmy);
             pixels_cmy = nullptr;
 
@@ -1093,7 +1088,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         status = JxlEncoderAddImageFrame(frame_settings_lossless, &pixel_format, pixels_cmy, cmy_buffer_size);
         if (status == JXL_ENC_ERROR) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderAddImageFrame failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderAddImageFrame failed!");
             free(pixels_black);
             pixels_black = nullptr;
             free(pixels_cmy);
@@ -1113,7 +1108,7 @@ bool QJpegXLHandler::write(const QImage &image)
         pixels_cmy = nullptr;
 
         if (status == JXL_ENC_ERROR) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetExtraChannelBuffer failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderSetExtraChannelBuffer failed!");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1272,7 +1267,7 @@ bool QJpegXLHandler::write(const QImage &image)
                 if (gray_profile.isValid()) {
                     tmpimage = image.convertedToColorSpace(gray_profile, tmpformat);
                 } else {
-                    qCWarning(LOG_JXLPLUGIN, "JXL plugin created invalid grayscale QColorSpace!");
+                    sonicWarning().noquote() << QString::asprintf("JXL plugin created invalid grayscale QColorSpace!");
                     tmpimage = image.convertToFormat(tmpformat);
                 }
             } else if (!is_gray && image.colorSpace().colorModel() != QColorSpace::ColorModel::Rgb) {
@@ -1296,7 +1291,7 @@ bool QJpegXLHandler::write(const QImage &image)
                 if (rgb_profile.isValid()) {
                     tmpimage = image.convertedToColorSpace(rgb_profile, tmpformat);
                 } else {
-                    qCWarning(LOG_JXLPLUGIN, "JXL plugin created invalid RGB QColorSpace!");
+                    sonicWarning().noquote() << QString::asprintf("JXL plugin created invalid RGB QColorSpace!");
                     tmpimage = image.convertToFormat(tmpformat);
                 }
             } else { // ColorSpace matches the format
@@ -1310,7 +1305,7 @@ bool QJpegXLHandler::write(const QImage &image)
         output_info.ysize = tmpimage.height();
 
         if (output_info.xsize == 0 || output_info.ysize == 0 || tmpimage.isNull()) {
-            qCWarning(LOG_JXLPLUGIN, "Unable to allocate memory for output image");
+            sonicWarning().noquote() << QString::asprintf("Unable to allocate memory for output image");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1418,7 +1413,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
         status = JxlEncoderSetBasicInfo(encoder, &output_info);
         if (status != JXL_ENC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetBasicInfo failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderSetBasicInfo failed!");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1429,7 +1424,7 @@ bool QJpegXLHandler::write(const QImage &image)
         if (iccprofile.size() > 0) {
             status = JxlEncoderSetICCProfile(encoder, reinterpret_cast<const uint8_t *>(iccprofile.constData()), iccprofile.size());
             if (status != JXL_ENC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetICCProfile failed!");
+                sonicWarning().noquote() << QString::asprintf("JxlEncoderSetICCProfile failed!");
                 if (runner) {
                     JxlThreadParallelRunnerDestroy(runner);
                 }
@@ -1439,7 +1434,7 @@ bool QJpegXLHandler::write(const QImage &image)
         } else {
             status = JxlEncoderSetColorEncoding(encoder, &color_profile);
             if (status != JXL_ENC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "JxlEncoderSetColorEncoding failed!");
+                sonicWarning().noquote() << QString::asprintf("JxlEncoderSetColorEncoding failed!");
                 if (runner) {
                     JxlThreadParallelRunnerDestroy(runner);
                 }
@@ -1453,7 +1448,7 @@ bool QJpegXLHandler::write(const QImage &image)
             const char *box_type = "Exif";
             status = JxlEncoderAddBox(encoder, box_type, reinterpret_cast<const uint8_t *>(exif_data.constData()), exif_data.size(), JXL_FALSE);
             if (status != JXL_ENC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "JxlEncoderAddBox failed!");
+                sonicWarning().noquote() << QString::asprintf("JxlEncoderAddBox failed!");
                 if (runner) {
                     JxlThreadParallelRunnerDestroy(runner);
                 }
@@ -1466,7 +1461,7 @@ bool QJpegXLHandler::write(const QImage &image)
             const char *box_type = "xml ";
             status = JxlEncoderAddBox(encoder, box_type, reinterpret_cast<const uint8_t *>(xmp_data.constData()), xmp_data.size(), JXL_FALSE);
             if (status != JXL_ENC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "JxlEncoderAddBox failed!");
+                sonicWarning().noquote() << QString::asprintf("JxlEncoderAddBox failed!");
                 if (runner) {
                     JxlThreadParallelRunnerDestroy(runner);
                 }
@@ -1492,7 +1487,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
             float *packed_pixels32 = reinterpret_cast<float *>(malloc(buffer_size));
             if (!packed_pixels32) {
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JXL plug-in failed to allocate memory");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JXL plug-in failed to allocate memory");
                 return false;
             }
 
@@ -1520,7 +1515,7 @@ bool QJpegXLHandler::write(const QImage &image)
 
             quint16 *packed_pixels16 = reinterpret_cast<quint16 *>(malloc(buffer_size));
             if (!packed_pixels16) {
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JXL plug-in failed to allocate memory");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JXL plug-in failed to allocate memory");
                 return false;
             }
 
@@ -1558,7 +1553,7 @@ bool QJpegXLHandler::write(const QImage &image)
                 buffer_size += 2 * size_t(pixel_format.num_channels) * size_t(tmpimage.width());
                 break;
             default:
-                qCWarning(LOG_JXLPLUGIN, "ERROR: unsupported data type");
+                sonicWarning().noquote() << QString::asprintf("ERROR: unsupported data type");
                 return false;
                 break;
             }
@@ -1567,7 +1562,7 @@ bool QJpegXLHandler::write(const QImage &image)
         }
 
         if (status == JXL_ENC_ERROR) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderAddImageFrame failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderAddImageFrame failed!");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1592,7 +1587,7 @@ bool QJpegXLHandler::write(const QImage &image)
             offset = next_out - compressed.data();
             compressed.resize(compressed.size() * 2);
         } else if (status == JXL_ENC_ERROR) {
-            qCWarning(LOG_JXLPLUGIN, "JxlEncoderProcessOutput failed!");
+            sonicWarning().noquote() << QString::asprintf("JxlEncoderProcessOutput failed!");
             if (runner) {
                 JxlThreadParallelRunnerDestroy(runner);
             }
@@ -1614,7 +1609,7 @@ bool QJpegXLHandler::write(const QImage &image)
         if (write_status > 0) {
             return true;
         } else if (write_status == -1) {
-            qCWarning(LOG_JXLPLUGIN, "Write error: %s\n", qUtf8Printable(device()->errorString()));
+            sonicWarning().noquote() << QString::asprintf("Write error: %s\n", qUtf8Printable(device()->errorString()));
         }
     }
 
@@ -1846,14 +1841,14 @@ bool QJpegXLHandler::rewind()
     JxlDecoderRewind(m_decoder);
     if (m_runner) {
         if (JxlDecoderSetParallelRunner(m_decoder, JxlThreadParallelRunner, m_runner) != JXL_DEC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetParallelRunner failed");
+            sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetParallelRunner failed");
             m_parseState = ParseJpegXLError;
             return false;
         }
     }
 
     if (JxlDecoderSetInput(m_decoder, reinterpret_cast<const uint8_t *>(m_rawData.constData()), m_rawData.size()) != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetInput failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetInput failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -1862,14 +1857,14 @@ bool QJpegXLHandler::rewind()
 
     if (m_basicinfo.uses_original_profile == JXL_FALSE && m_basicinfo.have_animation == JXL_FALSE) {
         if (JxlDecoderSubscribeEvents(m_decoder, JXL_DEC_COLOR_ENCODING | JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSubscribeEvents failed");
+            sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSubscribeEvents failed");
             m_parseState = ParseJpegXLError;
             return false;
         }
 
         JxlDecoderStatus status = JxlDecoderProcessInput(m_decoder);
         if (status != JXL_DEC_COLOR_ENCODING) {
-            qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_COLOR_ENCODING", status);
+            sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_COLOR_ENCODING", status);
             m_parseState = ParseJpegXLError;
             return false;
         }
@@ -1881,10 +1876,10 @@ bool QJpegXLHandler::rewind()
             if (jxlcms) {
                 status = JxlDecoderSetCms(m_decoder, *jxlcms);
                 if (status != JXL_DEC_SUCCESS) {
-                    qCWarning(LOG_JXLPLUGIN, "JxlDecoderSetCms ERROR");
+                    sonicWarning().noquote() << QString::asprintf("JxlDecoderSetCms ERROR");
                 }
             } else {
-                qCWarning(LOG_JXLPLUGIN, "No JPEG XL CMS Interface");
+                sonicWarning().noquote() << QString::asprintf("No JPEG XL CMS Interface");
             }
         }
 
@@ -1893,7 +1888,7 @@ bool QJpegXLHandler::rewind()
         JxlDecoderSetPreferredColorProfile(m_decoder, &color_encoding);
     } else {
         if (JxlDecoderSubscribeEvents(m_decoder, JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS) {
-            qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSubscribeEvents failed");
+            sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSubscribeEvents failed");
             m_parseState = ParseJpegXLError;
             return false;
         }
@@ -1924,7 +1919,7 @@ bool QJpegXLHandler::decodeContainer()
     JxlDecoderRewind(m_decoder);
 
     if (JxlDecoderSetInput(m_decoder, buf, len) != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetInput failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetInput failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -1932,11 +1927,11 @@ bool QJpegXLHandler::decodeContainer()
     JxlDecoderCloseInput(m_decoder);
 
     if (JxlDecoderSetDecompressBoxes(m_decoder, JXL_TRUE) != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "WARNING: JxlDecoderSetDecompressBoxes failed");
+        sonicWarning().noquote() << QString::asprintf("WARNING: JxlDecoderSetDecompressBoxes failed");
     }
 
     if (JxlDecoderSubscribeEvents(m_decoder, JXL_DEC_BOX | JXL_DEC_BOX_COMPLETE) != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSubscribeEvents failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSubscribeEvents failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -1958,7 +1953,7 @@ bool QJpegXLHandler::decodeContainer()
         case JXL_DEC_BOX:
             status = JxlDecoderGetBoxType(m_decoder, box_type, JXL_TRUE);
             if (status != JXL_DEC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "Error in JxlDecoderGetBoxType");
+                sonicWarning().noquote() << QString::asprintf("Error in JxlDecoderGetBoxType");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -1976,17 +1971,17 @@ bool QJpegXLHandler::decodeContainer()
             }
             break;
         case JXL_DEC_ERROR:
-            qCWarning(LOG_JXLPLUGIN, "JXL Metadata decoding error");
+            sonicWarning().noquote() << QString::asprintf("JXL Metadata decoding error");
             m_parseState = ParseJpegXLError;
             return false;
             break;
         case JXL_DEC_NEED_MORE_INPUT:
-            qCWarning(LOG_JXLPLUGIN, "JXL metadata are probably incomplete");
+            sonicWarning().noquote() << QString::asprintf("JXL metadata are probably incomplete");
             m_parseState = ParseJpegXLError;
             return false;
             break;
         default:
-            qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_BOX", status);
+            sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_BOX", status);
             m_parseState = ParseJpegXLError;
             return false;
             break;
@@ -2014,7 +2009,7 @@ bool QJpegXLHandler::decodeContainer()
         } else if (headerindexBE != -1) {
             m_exif = exifBox.mid(headerindexBE);
         } else {
-            qCWarning(LOG_JXLPLUGIN, "Exif box in JXL file doesn't have TIFF header");
+            sonicWarning().noquote() << QString::asprintf("Exif box in JXL file doesn't have TIFF header");
         }
     }
 #endif
@@ -2027,26 +2022,26 @@ bool QJpegXLHandler::extractBox(QByteArray &output, size_t container_size)
     uint64_t rawboxsize = 0;
     JxlDecoderStatus status = JxlDecoderGetBoxSizeRaw(m_decoder, &rawboxsize);
     if (status != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderGetBoxSizeRaw failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderGetBoxSizeRaw failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
 
     if (rawboxsize > container_size) {
-        qCWarning(LOG_JXLPLUGIN, "JXL metadata box is incomplete");
+        sonicWarning().noquote() << QString::asprintf("JXL metadata box is incomplete");
         m_parseState = ParseJpegXLError;
         return false;
     }
 
     if (rawboxsize > 8388608) { // 8MB limit
-        qCWarning(LOG_JXLPLUGIN, "Skipped decoding of big JXL metadata box");
+        sonicWarning().noquote() << QString::asprintf("Skipped decoding of big JXL metadata box");
         return true;
     }
 
     output.resize(rawboxsize);
     status = JxlDecoderSetBoxBuffer(m_decoder, reinterpret_cast<uint8_t *>(output.data()), output.size());
     if (status != JXL_DEC_SUCCESS) {
-        qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetBoxBuffer failed");
+        sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetBoxBuffer failed");
         m_parseState = ParseJpegXLError;
         return false;
     }
@@ -2057,7 +2052,7 @@ bool QJpegXLHandler::extractBox(QByteArray &output, size_t container_size)
             size_t bytes_remains = JxlDecoderReleaseBoxBuffer(m_decoder);
 
             if (output.size() > 33554432) { // approx. 32MB (4*8) limit for decompressed metadata box
-                qCWarning(LOG_JXLPLUGIN, "JXL metadata box is too large");
+                sonicWarning().noquote() << QString::asprintf("JXL metadata box is too large");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -2067,7 +2062,7 @@ bool QJpegXLHandler::extractBox(QByteArray &output, size_t container_size)
             uint8_t *extension_buffer = reinterpret_cast<uint8_t *>(output.data()) + (output.size() - extension_size);
 
             if (JxlDecoderSetBoxBuffer(m_decoder, extension_buffer, extension_size) != JXL_DEC_SUCCESS) {
-                qCWarning(LOG_JXLPLUGIN, "ERROR: JxlDecoderSetBoxBuffer failed after JXL_DEC_BOX_NEED_MORE_OUTPUT");
+                sonicWarning().noquote() << QString::asprintf("ERROR: JxlDecoderSetBoxBuffer failed after JXL_DEC_BOX_NEED_MORE_OUTPUT");
                 m_parseState = ParseJpegXLError;
                 return false;
             }
@@ -2075,7 +2070,7 @@ bool QJpegXLHandler::extractBox(QByteArray &output, size_t container_size)
     } while (status == JXL_DEC_BOX_NEED_MORE_OUTPUT);
 
     if (status != JXL_DEC_BOX_COMPLETE) {
-        qCWarning(LOG_JXLPLUGIN, "Unexpected event %d instead of JXL_DEC_BOX_COMPLETE", status);
+        sonicWarning().noquote() << QString::asprintf("Unexpected event %d instead of JXL_DEC_BOX_COMPLETE", status);
         m_parseState = ParseJpegXLError;
         return false;
     }

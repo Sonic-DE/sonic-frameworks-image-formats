@@ -133,7 +133,7 @@ bool IFFHandler::canRead() const
 bool IFFHandler::canRead(QIODevice *device)
 {
     if (!device) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::canRead(): called with no device";
+        sonicWarning() << "IFFHandler::canRead(): called with no device";
         return false;
     }
 
@@ -156,7 +156,7 @@ bool IFFHandler::canRead(QIODevice *device)
     auto pos = device->pos();
     auto chunks = IFFChunk::fromDevice(device, &ok);
     if (!device->seek(pos)) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::canRead(): unable to reset device position";
+        sonicWarning() << "IFFHandler::canRead(): unable to reset device position";
     }
     if (ok) {
         auto forms = IFFHandlerPrivate::searchForms<FORMChunk>(chunks, true);
@@ -296,13 +296,13 @@ static void addMetadata(QImage &img, const IFOR_Chunk *form)
 static QImage convertIPAL(const QImage& img, const IPALChunk *ipal)
 {
     if (img.format() != QImage::Format_Indexed8) {
-        qCDebug(LOG_IFFPLUGIN) << "convertIPAL(): the image is not indexed!";
+        sonicDebug() << "convertIPAL(): the image is not indexed!";
         return img;
     }
 
     auto tmp = img.convertToFormat(ipal->hasAlpha() ? FORMAT_RGBA_8BIT : FORMAT_RGB_8BIT);
     if (tmp.isNull()) {
-        qCritical(LOG_IFFPLUGIN) << "convertIPAL(): error while converting the image!";
+        sonicCritical() << "convertIPAL(): error while converting the image!";
         return img;
     }
 
@@ -364,7 +364,7 @@ bool IFFHandler::readStandardImage(QImage *image)
     auto &&header = headers.first();
     auto img = imageAlloc(header->size(), form->format());
     if (img.isNull()) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readStandardImage(): error while allocating the image";
+        sonicWarning() << "IFFHandler::readStandardImage(): error while allocating the image";
         return false;
     }
 
@@ -402,7 +402,7 @@ bool IFFHandler::readStandardImage(QImage *image)
         if (pal.isEmpty() && cmap)
             pal = cmap->palette();
         if (!ipal->initialize(pal, img.height())) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readStandardImage(): unable to initialize palette changer";
+            sonicWarning() << "IFFHandler::readStandardImage(): unable to initialize palette changer";
             return false;
         }
     }
@@ -417,13 +417,13 @@ bool IFFHandler::readStandardImage(QImage *image)
     } else {
         auto &&body = bodies.first();
         if (!body->resetStrideRead(device())) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readStandardImage(): error while reading image data";
+            sonicWarning() << "IFFHandler::readStandardImage(): error while reading image data";
             return false;
         }
         for (auto y = 0, h = img.height(); y < h; ++y) {
             auto ba = body->strideRead(device(), y, header, camg, cmap, ipal.get(), form->formType());
             if (!copyStride(img, y, ba)) {
-                qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readStandardImage(): error while reading image scanline";
+                sonicWarning() << "IFFHandler::readStandardImage(): error while reading image scanline";
                 return false;
             }
         }
@@ -467,30 +467,30 @@ bool IFFHandler::readMayaImage(QImage *image)
     // tiles are not required to cover the whole image
     auto img = imageAlloc(header->size(), form->format(), ImageInitToZero::All);
     if (img.isNull()) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readMayaImage(): error while allocating the image";
+        sonicWarning() << "IFFHandler::readMayaImage(): error while allocating the image";
         return false;
     }
 
     auto &&tiles = IFFChunk::searchT<RGBAChunk>(form);
     if ((tiles.size() & 0xFFFF) != header->tiles()) { // Photoshop, on large images saves more than 65535 tiles
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readMayaImage(): tile number mismatch: found" << tiles.size() << "while expected" << header->tiles();
+        sonicWarning() << "IFFHandler::readMayaImage(): tile number mismatch: found" << tiles.size() << "while expected" << header->tiles();
         return false;
     }
     for (auto &&tile : tiles) {
         auto tp = tile->pos();
         auto ts = tile->size();
         if (tp.x() < 0 || tp.x() + ts.width() > img.width()) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readMayaImage(): wrong tile position or size";
+            sonicWarning() << "IFFHandler::readMayaImage(): wrong tile position or size";
             return false;
         }
         if (tp.y() < 0 || tp.y() + ts.height() > img.height()) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readMayaImage(): wrong tile position or size";
+            sonicWarning() << "IFFHandler::readMayaImage(): wrong tile position or size";
             return false;
         }
         // For future releases: it might be a good idea not to use a QPainter
         auto ti = tile->tile(device(), header);
         if (ti.isNull()) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readMayaImage(): error while decoding the tile";
+            sonicWarning() << "IFFHandler::readMayaImage(): error while decoding the tile";
             return false;
         }
         QPainter painter(&img);
@@ -523,7 +523,7 @@ bool IFFHandler::readCDIImage(QImage *image)
     auto &&header = headers.first();
     auto img = imageAlloc(header->size(), form->format());
     if (img.isNull()) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readCDIImage(): error while allocating the image";
+        sonicWarning() << "IFFHandler::readCDIImage(): error while allocating the image";
         return false;
     }
 
@@ -551,7 +551,7 @@ bool IFFHandler::readCDIImage(QImage *image)
     } else {
         auto &&body = bodies.first();
         if (!body->resetStrideRead(device())) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readCDIImage(): error while reading image data";
+            sonicWarning() << "IFFHandler::readCDIImage(): error while reading image data";
             return false;
         }
         auto pars = IFFChunk::searchT<IPARChunk>(form);
@@ -561,7 +561,7 @@ bool IFFHandler::readCDIImage(QImage *image)
                                        pars.isEmpty() ? nullptr : pars.first(),
                                        yuvs.isEmpty() ? nullptr : yuvs.first());
             if (!copyStride(img, y, ba)) {
-                qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readCDIImage(): error while reading image scanline";
+                sonicWarning() << "IFFHandler::readCDIImage(): error while reading image scanline";
                 return false;
             }
         }
@@ -593,7 +593,7 @@ bool IFFHandler::readRGFXImage(QImage *image)
     auto &&header = headers.first();
     auto img = imageAlloc(header->size(), form->format());
     if (img.isNull()) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readRGFXImage(): error while allocating the image";
+        sonicWarning() << "IFFHandler::readRGFXImage(): error while allocating the image";
         return false;
     }
 
@@ -614,7 +614,7 @@ bool IFFHandler::readRGFXImage(QImage *image)
     } else {
         auto &&body = bodies.first();
         if (!body->resetStrideRead(device())) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readRGFXImage(): error while reading image data";
+            sonicWarning() << "IFFHandler::readRGFXImage(): error while reading image data";
             return false;
         }
         auto rcsms = IFFChunk::searchT<RSCMChunk>(form);
@@ -624,7 +624,7 @@ bool IFFHandler::readRGFXImage(QImage *image)
                                        rcsms.isEmpty() ? nullptr : rcsms.first(),
                                        rcols.isEmpty() ? nullptr : rcols.first());
             if (!copyStride(img, y, ba)) {
-                qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readRGFXImage(): error while reading image scanline";
+                sonicWarning() << "IFFHandler::readRGFXImage(): error while reading image scanline";
                 return false;
             }
         }
@@ -660,7 +660,7 @@ bool IFFHandler::readDEEPImage(QImage *image)
     }
     auto img = imageAlloc(size, form->format());
     if (img.isNull()) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readDEEPImage(): error while allocating the image";
+        sonicWarning() << "IFFHandler::readDEEPImage(): error while allocating the image";
         return false;
     }
 
@@ -671,7 +671,7 @@ bool IFFHandler::readDEEPImage(QImage *image)
     } else {
         auto &&body = bodies.first();
         if (!body->resetStrideRead(device())) {
-            qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readDEEPImage(): error while reading image data";
+            sonicWarning() << "IFFHandler::readDEEPImage(): error while reading image data";
             return false;
         }
         auto pels = IFFChunk::searchT<DPELChunk>(form);
@@ -685,7 +685,7 @@ bool IFFHandler::readDEEPImage(QImage *image)
                                        locs.isEmpty() ? nullptr : locs.first(),
                                        tvdcs.isEmpty() ? nullptr : tvdcs.first());
             if (!copyStride(img, y, ba)) {
-                qCWarning(LOG_IFFPLUGIN) << "IFFHandler::readDEEPImage(): error while reading image scanline";
+                sonicWarning() << "IFFHandler::readDEEPImage(): error while reading image scanline";
                 return false;
             }
         }
@@ -701,7 +701,7 @@ bool IFFHandler::readDEEPImage(QImage *image)
 bool IFFHandler::read(QImage *image)
 {
     if (!d->readStructure(device())) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::read(): invalid IFF structure";
+        sonicWarning() << "IFFHandler::read(): invalid IFF structure";
         return false;
     }
 
@@ -725,7 +725,7 @@ bool IFFHandler::read(QImage *image)
         return true;
     }
 
-    qCWarning(LOG_IFFPLUGIN) << "IFFHandler::read(): no supported image found";
+    sonicWarning() << "IFFHandler::read(): no supported image found";
     return false;
 }
 
@@ -802,7 +802,7 @@ int IFFHandler::imageCount() const
 
     count = QImageIOHandler::imageCount();
     if (!d->readStructure(device())) {
-        qCWarning(LOG_IFFPLUGIN) << "IFFHandler::imageCount(): invalid IFF structure";
+        sonicWarning() << "IFFHandler::imageCount(): invalid IFF structure";
         return count;
     }
 
